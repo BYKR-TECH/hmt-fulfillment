@@ -96,6 +96,15 @@ test('invoice table hard-wraps long WooCommerce SKUs before the HSN column', () 
   assert.doesNotMatch(pdf, /CC-KIT-KTM-390A-G2X/);
 });
 
+test('invoice removes accidental storage quotes around HSN codes', () => {
+  const model = buildInvoiceModel({
+    order: { shipping_country: 'IN', order_value: 1180 },
+    items: [{ quantity: 1, item_price: 1180, total_price: 1180, hsn_code: '"90328910"' }]
+  });
+
+  assert.equal(model.items[0].hsn, '90328910');
+});
+
 test('builds Indian tax invoice with 18% GST included in final price', () => {
   process.env.DEFAULT_SELLER_GST_TIN = '29ABCDE1234F1Z5';
   const model = buildInvoiceModel({
