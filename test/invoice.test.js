@@ -38,6 +38,64 @@ test('WooCommerce line discounts stay with their original items and quantities',
   assert.equal(model.totals.taxableValue, 170);
 });
 
+test('WooCommerce Indian invoices include line tax in merchandise, discount, and GST totals', () => {
+  const model = buildInvoiceModel({
+    order: {
+      source: 'woocommerce',
+      shipping_country: 'IN',
+      billing_country: 'IN',
+      order_value: 38397.60,
+      discount_amount: 8135.08,
+      shipping_amount: 0,
+      order_date: '2026-12-01T06:27:08.000Z',
+      raw_order: {
+        meta_data: [{ key: '_wcpdf_invoice_date', value: '1794248778' }]
+      }
+    },
+    items: [{
+      product_name: 'RE Himalayan 450 - Cruise Control Kit',
+      sku: 'CC-KIT-RE-H450',
+      quantity: 3,
+      item_price: 10846.78,
+      total_price: 32540.34,
+      raw_line_item: {
+        subtotal: '40675.42',
+        subtotal_tax: '7321.58',
+        total: '32540.34',
+        total_tax: '5857.26'
+      }
+    }]
+  });
+
+  assert.equal(model.invoice.date, '09 Nov 2026');
+  assert.equal(model.items[0].unitPrice, 15999);
+  assert.equal(model.items[0].discount, 9599.4);
+  assert.equal(model.items[0].lineTotal, 38397.6);
+  assert.equal(model.totals.grossBeforeDiscount, 47997);
+  assert.equal(model.totals.taxableValue, 32540.34);
+  assert.equal(model.totals.taxAmount, 5857.26);
+  assert.equal(model.totals.grandTotal, 38397.6);
+});
+
+test('invoice table hard-wraps long WooCommerce SKUs before the HSN column', () => {
+  const pdf = buildInvoicePdf({
+    order: { source: 'woocommerce', shipping_country: 'IN', order_value: 1180, currency: 'INR' },
+    items: [{
+      product_name: 'Cruise Control Kit',
+      sku: 'CC-KIT-KTM-390A-G2X',
+      hsn_code: '90328910',
+      quantity: 1,
+      item_price: 1000,
+      total_price: 1000,
+      raw_line_item: { subtotal: '1000', subtotal_tax: '180', total: '1000', total_tax: '180' }
+    }]
+  }).toString('latin1');
+
+  assert.match(pdf, /CC-KIT-KTM-3/);
+  assert.match(pdf, /90A-G2X/);
+  assert.doesNotMatch(pdf, /CC-KIT-KTM-390A-G2X/);
+});
+
 test('builds Indian tax invoice with 18% GST included in final price', () => {
   process.env.DEFAULT_SELLER_GST_TIN = '29ABCDE1234F1Z5';
   const model = buildInvoiceModel({
