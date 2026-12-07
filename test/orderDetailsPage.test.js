@@ -141,7 +141,8 @@ test('Orders page renders full details for each row and honest missing-data labe
   const { OrderTable } = load('../components/order-table.jsx', {
     'next/link': linkMock, '@/lib/crm/data': dataMock,
     './order-contents': { OrderContents }, './status-pill': { StatusPill: ({ value }) => React.createElement('span', null, value) },
-    '@/lib/crm/constants': { STATUS_FILTERS: [] }
+    '@/lib/crm/constants': { STATUS_FILTERS: [] },
+    '@/lib/crm/urgent-delivery': { isUrgentDeliveryOrder: () => false }
   });
   const html = renderToStaticMarkup(React.createElement(OrderTable, { orders, showDetails: true }));
   for (const text of ['1 Shipping Road', 'Apartment 2', '1 Billing Road', '29ABCDE1234F1Z5', 'Tax recorded:', 'HSN:', '90328910', 'Open invoice', 'Customer name not provided', 'Shipping address not provided', 'Billing address not provided', 'GSTIN not provided', 'Kit 1', 'Kit 2', 'Delivery option', 'Fulfillment']) assert.ok(html.includes(text), `Missing ${text}`);
@@ -172,7 +173,8 @@ test('order and GST amounts retain paise instead of rounding fractional tax to z
   const { OrderTable } = load('../components/order-table.jsx', {
     'next/link': linkMock, '@/lib/crm/data': api, './order-contents': { OrderContents },
     './status-pill': { StatusPill: ({ value }) => React.createElement('span', null, value) },
-    '@/lib/crm/constants': { STATUS_FILTERS: [] }
+    '@/lib/crm/constants': { STATUS_FILTERS: [] },
+    '@/lib/crm/urgent-delivery': { isUrgentDeliveryOrder: () => false }
   });
   const html = renderToStaticMarkup(React.createElement(OrderTable, { orders, showDetails: true }));
   assert.match(html, /Tax recorded: <strong>₹0.15<\/strong>/);

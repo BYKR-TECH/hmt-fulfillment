@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { formatCurrency } from '@/lib/crm/data';
+import { isUrgentDeliveryOrder } from '@/lib/crm/urgent-delivery';
 import { STATUS_FILTERS } from '@/lib/crm/constants';
 import { OrderContents } from './order-contents';
 import { QuickBookButton } from './quick-book-button';
@@ -73,6 +74,7 @@ export function OrderTable({ orders, showQuickBook = false, showDetails = false 
                 <Link href={`/orders/${order.id}`}><strong>{order.order_number || order.external_order_id}</strong></Link>
                 <span className="subtle">{order.source.toUpperCase()} · {order.external_order_id}</span>
                 <span className="subtle">{order.order_date ? new Date(order.order_date).toLocaleDateString('en-IN') : ''}</span>
+                {isUrgentDeliveryOrder(order) ? <span className="pill danger" title="Customer asked in Chatwoot for faster delivery">Needs it sooner</span> : null}
               </td>
               <td>
                 <strong>{order.customer_name || 'Customer name not provided'}</strong>
