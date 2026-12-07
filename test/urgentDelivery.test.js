@@ -83,3 +83,15 @@ test('tags matched open orders and untags orders whose chat lost the label', asy
     { id: 'b', tags: [] }
   ]);
 });
+
+test('shows the message the bot saved as the request, not the latest message', async () => {
+  const saved = {
+    ...conversation,
+    custom_attributes: { urgent_delivery_message: 'I need it urgently', urgent_delivery_at: '2026-12-07T13:00:00.000Z' },
+    last_non_activity_message: { content: 'Refer a friend with code ABC' }
+  };
+  const [request] = await fetchUrgentDeliveryRequests({ env, fetchImpl: chatwootFetch([saved]) });
+  assert.equal(request.lastMessage, 'I need it urgently');
+  assert.equal(request.isRequestMessage, true);
+  assert.equal(request.lastActivityAt, '2026-12-07T13:00:00.000Z');
+});
