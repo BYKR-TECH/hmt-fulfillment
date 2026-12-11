@@ -5,6 +5,7 @@ import { FulfillShipmentButton } from './fulfill-shipment-button';
 import { PrintLabelButton } from './print-label-button';
 import { defaultPickupWindow } from './pickup-location-groups';
 import { canCancelShiprocket } from '@/lib/crm/shiprocket-cancellation.js';
+import { ShipmentEditForm } from './shipment-edit-form';
 
 export function ShipmentActions({ orderId, shipment }) {
   const [busy, setBusy] = useState(false);
@@ -51,5 +52,5 @@ export function ShipmentActions({ orderId, shipment }) {
     setMessage(result.message || result.error || 'WhatsApp request finished.');
   }
 
-  return <div className="shipmentActions"><FulfillShipmentButton orderId={orderId} shipment={shipment} />{canPrint ? <PrintLabelButton shipmentId={shipment.id} /> : null}{canSendWhatsApp ? <button type="button" className="button secondary" onClick={sendWhatsApp} disabled={busy}>{busy ? 'Sending…' : 'Send WhatsApp update'}</button> : null}{canRaisePickup ? <button type="button" className="button secondary" onClick={raisePickup} disabled={busy}>{busy ? 'Raising…' : 'Raise pickup'}</button> : null}{canCancel ? <button type="button" className="button danger" onClick={cancel} disabled={busy}>{busy ? 'Cancelling…' : 'Cancel'}</button> : null}{message ? <small>{message}</small> : null}</div>;
+  return <div className="shipmentActions"><ShipmentEditForm shipment={shipment} /><FulfillShipmentButton orderId={orderId} shipment={shipment} />{canPrint ? <PrintLabelButton shipmentId={shipment.id} /> : null}{canSendWhatsApp ? <button type="button" className="button secondary" onClick={sendWhatsApp} disabled={busy}>{busy ? 'Sending…' : 'Send WhatsApp update'}</button> : null}{canRaisePickup ? <button type="button" className="button secondary" onClick={raisePickup} disabled={busy}>{busy ? 'Raising…' : 'Raise pickup'}</button> : null}{canCancel ? <button type="button" className="button danger" onClick={cancel} disabled={busy}>{busy ? 'Cancelling…' : 'Cancel'}</button> : null}{message ? <small>{message}</small> : null}</div>;
 }
