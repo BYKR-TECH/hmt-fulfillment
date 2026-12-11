@@ -7,6 +7,7 @@ import { FulfillShipmentButton } from './fulfill-shipment-button';
 import { Search } from 'lucide-react';
 import { StatusPill } from './status-pill';
 import { canCancelShiprocket } from '@/lib/crm/shiprocket-cancellation.js';
+import { ShipmentEditForm } from './shipment-edit-form';
 
 export function ShipmentFilters({ query = '', status = '', courier = '' }) {
   return <form className="filters" action="/shipments">
@@ -47,6 +48,6 @@ function ShipmentRow({ shipment }) {
     <td><StatusPill value={shipment.status || 'not_set'} />{shipment.error || shipment.label_error ? <span className="subtle dangerText">{shipment.error || shipment.label_error}</span> : null}</td>
     <td>{shipment.weight_grams ? `${shipment.weight_grams} g` : '-'}<span className="subtle">{[shipment.length_cm, shipment.width_cm, shipment.height_cm].every(Boolean) ? `${shipment.length_cm} × ${shipment.width_cm} × ${shipment.height_cm} cm` : ''}</span></td>
     <td>{shipment.updated_at ? new Date(shipment.updated_at).toLocaleString('en-IN') : '-'}</td>
-    <td><div className="shipmentActions"><FulfillShipmentButton orderId={shipment.order_id} shipment={shipment} />{tracking ? <a className="button secondary" href={tracking} target="_blank" rel="noreferrer">Track</a> : null}{shipment.label_url ? <a className="button secondary" href={shipment.label_url} target="_blank" rel="noreferrer">Label</a> : null}{canCancel ? <button type="button" className="danger" onClick={cancel} disabled={busy}>{busy ? 'Cancelling…' : 'Cancel'}</button> : null}{message ? <small className={message.toLowerCase().includes('accepted') ? 'muted' : 'dangerText'}>{message}</small> : null}</div></td>
+    <td><div className="shipmentActions"><ShipmentEditForm shipment={shipment} /><FulfillShipmentButton orderId={shipment.order_id} shipment={shipment} />{tracking ? <a className="button secondary" href={tracking} target="_blank" rel="noreferrer">Track</a> : null}{shipment.label_url ? <a className="button secondary" href={shipment.label_url} target="_blank" rel="noreferrer">Label</a> : null}{canCancel ? <button type="button" className="danger" onClick={cancel} disabled={busy}>{busy ? 'Cancelling…' : 'Cancel'}</button> : null}{message ? <small className={message.toLowerCase().includes('accepted') ? 'muted' : 'dangerText'}>{message}</small> : null}</div></td>
   </tr>;
 }
