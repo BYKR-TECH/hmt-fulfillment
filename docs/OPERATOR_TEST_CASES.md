@@ -139,6 +139,7 @@ These options must be visible on the order detail page, saved without changing s
 5. Order is cancelled after shipment booked: order status becomes cancelled and cancellation audit is retained.
 6. Shipment is delivered but customer has not installed: installation status remains pending.
 7. Customer reports issue after installation: feedback escalates issue and creates support task/warranty case.
+8. **Cancel shipment** cancels Delhivery, Shiprocket, and not-yet-collected FedEx AWBs with the courier. If Delhivery or FedEx refuses, nothing changes until the operator separately confirms an Ops-only cancellation. Other couriers are Ops-only.
 
 ## Booked shipments awaiting pickup
 

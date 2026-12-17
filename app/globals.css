@@ -403,6 +403,25 @@ td {
   padding: 5px 9px;
 }
 
+/* Order page: actions sit under each leg, pinned to the visible table width. */
+.shipmentHistory .compactTable {
+  container-type: inline-size;
+}
+
+.shipmentActionsRow td > .shipmentActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  left: 10px;
+  max-width: calc(100cqw - 20px);
+  position: sticky;
+  width: max-content;
+}
+
+.shipmentActionsRow:has(td > .shipmentActions:empty) {
+  display: none;
+}
+
 .pill {
   align-items: center;
   border-radius: 999px;

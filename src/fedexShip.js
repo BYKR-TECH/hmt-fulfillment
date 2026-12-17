@@ -47,6 +47,37 @@ export async function createFedexShipment(payload, config) {
   return body;
 }
 
+// FedEx cancels only shipments on our account that it has not yet received.
+export async function cancelFedexShipment(waybill, config) {
+  validateFedexShipConfig(config, 'cancellation');
+  const trackingNumber = String(waybill || '').replace(/\s+/g, '');
+  if (!trackingNumber) throw new Error('An AWB is required to cancel a FedEx shipment.');
+  const token = await getFedexShipToken(config);
+  const response = await fetch(`${config.fedex.baseUrl.replace(/\/$/, '')}/ship/v1/shipments/cancel`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json'
+    },
+    body: JSON.stringify({
+      accountNumber: { value: String(config.fedex.accountNumber) },
+      emailShipment: 'false',
+      senderCountryCode: 'IN',
+      deletionControl: 'DELETE_ALL_PACKAGES',
+      trackingNumber
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
+  const body = await safeJson(response);
+  if (!response.ok || body?.output?.cancelledShipment !== true) {
+    const reason = [...(body?.errors || []), ...(body?.output?.alerts || [])].map(item => item.message || item.code).filter(Boolean).join('; ')
+      || body?.output?.message || 'FedEx did not confirm the cancellation.';
+    throw new Error(`FedEx cancellation failed${response.ok ? '' : ` (${response.status})`}: ${reason}`);
+  }
+  return body;
+}
+
 export function buildFedexShipmentPayload(order, config, options = {}) {
   const row = buildFedexBatchUploadRow(order, config);
   const accountNumber = String(config.fedex.accountNumber || '');
@@ -172,12 +203,12 @@ export function parseFedexShipmentResponse(body = {}) {
   };
 }
 
-function validateFedexShipConfig(config) {
+function validateFedexShipConfig(config, action = 'booking') {
   if (!config?.fedex?.clientId || !config?.fedex?.clientSecret) {
-    throw new Error('FedEx booking requires FEDEX_CLIENT_ID and FEDEX_CLIENT_SECRET.');
+    throw new Error(`FedEx ${action} requires FEDEX_CLIENT_ID and FEDEX_CLIENT_SECRET.`);
   }
   if (!config?.fedex?.accountNumber) {
-    throw new Error('FedEx booking requires FEDEX_ACCOUNT_NUMBER.');
+    throw new Error(`FedEx ${action} requires FEDEX_ACCOUNT_NUMBER.`);
   }
 }
 

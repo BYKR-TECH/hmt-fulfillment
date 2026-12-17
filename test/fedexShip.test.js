@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildFedexShipmentPayload, mapWixOrderToFedexShipment, parseFedexShipmentResponse } from '../src/fedexShip.js';
+import { buildFedexShipmentPayload, cancelFedexShipment, mapWixOrderToFedexShipment, parseFedexShipmentResponse } from '../src/fedexShip.js';
 
 test('builds FedEx Ship API payload for international shipment', () => {
   const payload = buildFedexShipmentPayload(
@@ -98,4 +98,32 @@ test('uses the CRM shipping override for the FedEx recipient', () => {
   assert.equal(payload.requestedShipment.recipients[0].contact.personName, 'Shipping Recipient');
   assert.equal(payload.requestedShipment.recipients[0].address.streetLines[0], '10 Shipping Street');
   assert.equal(payload.requestedShipment.recipients[0].address.postalCode, '20001');
+});
+
+test('FedEx cancellation requires explicit confirmation from FedEx', async () => {
+  const config = { fedex: { baseUrl: 'https://fedex.test', clientId: 'id', clientSecret: 'secret', accountNumber: '123456789' } };
+  const originalFetch = globalThis.fetch;
+  let reply; let request;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith('/oauth/token')) return Response.json({ access_token: 'token', expires_in: 3600 });
+    request = { url, options };
+    return reply;
+  };
+  try {
+    reply = Response.json({ output: { cancelledShipment: true } });
+    await cancelFedexShipment(' 3867 92199973 ', config);
+    assert.equal(request.url, 'https://fedex.test/ship/v1/shipments/cancel');
+    assert.equal(request.options.method, 'PUT');
+    const body = JSON.parse(request.options.body);
+    assert.equal(body.trackingNumber, '386792199973');
+    assert.equal(body.accountNumber.value, '123456789');
+    assert.equal(body.deletionControl, 'DELETE_ALL_PACKAGES');
+    reply = Response.json({ output: { cancelledShipment: false, alerts: [{ message: 'Already tendered' }] } });
+    await assert.rejects(cancelFedexShipment('1', config), /Already tendered/);
+    reply = Response.json({ errors: [{ message: 'Account mismatch' }] }, { status: 400 });
+    await assert.rejects(cancelFedexShipment('1', config), /\(400\): Account mismatch/);
+    reply = Response.json({});
+    await assert.rejects(cancelFedexShipment('1', config), /did not confirm/);
+    await assert.rejects(cancelFedexShipment('1', { fedex: {} }), /FedEx cancellation requires/);
+  } finally { globalThis.fetch = originalFetch; }
 });

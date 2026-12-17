@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/app-shell';
@@ -255,12 +256,12 @@ export default async function OrderDetailPage({ params, searchParams }) {
                       <th>Service</th>
                       <th>Reason</th>
                       <th>Label</th>
-                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {shipments.map(shipment => (
-                      <tr key={shipment.id || `${shipment.waybill}-${shipment.created_at}`}>
+                      <Fragment key={shipment.id || `${shipment.waybill}-${shipment.created_at}`}>
+                      <tr>
                         <td>{formatDateTime(shipment.updated_at || shipment.created_at) || '-'}</td>
                         <td><span className="pill neutral">{shipmentTypeLabel(shipment.shipment_type, shipment.direction, shipment.carrier_response?.replacement_part)}</span></td>
                         <td>{shipment.courier_code || shipment.courier || '-'}</td>
@@ -269,8 +270,11 @@ export default async function OrderDetailPage({ params, searchParams }) {
                         <td>{shipment.service_code || shipment.service_mode || '-'}</td>
                         <td className={shipmentFailureReason(shipment) ? 'dangerText' : ''}>{shipmentFailureReason(shipment) || '-'}</td>
                         <td>{shipment.label_url ? <Link href={shipment.label_url} target="_blank">Open</Link> : shipment.label_error || '-'}</td>
-                        <td><ShipmentActions orderId={order.id} shipment={shipment} /></td>
                       </tr>
+                      <tr className="shipmentActionsRow">
+                        <td colSpan="8"><ShipmentActions orderId={order.id} shipment={shipment} /></td>
+                      </tr>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
