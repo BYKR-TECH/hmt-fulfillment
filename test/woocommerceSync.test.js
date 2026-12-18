@@ -205,6 +205,42 @@ test('runWooOrderSync pages through Woo and counts upserts with mocked fetch/sto
   }
 });
 
+test('manual latest sync bypasses throttling while keeping the watermark and newest-first order', async () => {
+  process.env.WOO_ORDER_SYNC_ENABLED = 'true';
+  process.env.WOO_BASE_URL = 'https://wp-staging.holdmythrottle.com';
+  process.env.WOO_CONSUMER_KEY = 'ck_test';
+  process.env.WOO_CONSUMER_SECRET = 'cs_test';
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role';
+
+  const calls = [];
+  try {
+    const result = await runWooOrderSync({
+      reason: 'manual-refresh',
+      force: true,
+      latest: true,
+      deps: {
+        isSupabaseConfigured: () => true,
+        fetchWooCommerceOrders: async (_config, options) => {
+          calls.push(options);
+          return { orders: [], hasMore: false };
+        },
+        upsertWooCommerceOrders: async () => []
+      }
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].order, 'desc');
+    assert.ok(calls[0].modifiedAfter, 'manual latest refresh should retain a bounded watermark');
+  } finally {
+    delete process.env.WOO_ORDER_SYNC_ENABLED;
+    delete process.env.WOO_BASE_URL;
+    delete process.env.WOO_CONSUMER_KEY;
+    delete process.env.WOO_CONSUMER_SECRET;
+  }
+});
+
 function sampleWoo(id, modifiedGmt) {
   return {
     id,

@@ -2,6 +2,7 @@ import { AppShell } from '@/components/app-shell';
 import Link from 'next/link';
 import { ManualOrderForm } from '@/components/manual-order-form';
 import { OrderFilters, OrderTable } from '@/components/order-table';
+import { WooRefreshButton } from '@/components/woo-refresh-button';
 import { listOrdersPage } from '@/lib/crm/data';
 
 export default async function OrdersPage({ searchParams }) {
@@ -29,6 +30,7 @@ export default async function OrdersPage({ searchParams }) {
           <p className="muted">Browse every order with customer details, shipping and billing addresses, products, and GST / tax details.</p>
           <Link className="subtle" href="/gst-invoices">View monthly GST invoice export</Link>
         </div>
+        <WooRefreshButton />
       </header>
 
       <section className="panel">

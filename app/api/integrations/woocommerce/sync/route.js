@@ -37,7 +37,8 @@ export async function POST(request) {
   const body = await safeJson(request);
   const result = await runWooOrderSync({
     reason: body.reason || 'manual',
-    force: body.force === true
+    force: body.force === true,
+    latest: body.latest === true
   });
   return NextResponse.json(result, { status: result.ok ? 200 : 500 });
 }

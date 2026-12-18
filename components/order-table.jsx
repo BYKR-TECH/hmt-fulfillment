@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { formatCurrency } from '@/lib/crm/data';
 import { isUrgentDeliveryOrder } from '@/lib/crm/urgent-delivery';
 import { STATUS_FILTERS } from '@/lib/crm/constants';
+import { orderListCustomerDetails } from '@/lib/crm/order-display';
 import { OrderContents } from './order-contents';
 import { QuickBookButton } from './quick-book-button';
 import { StatusPill } from './status-pill';
@@ -67,9 +68,11 @@ export function OrderTable({ orders, showQuickBook = false, showDetails = false 
           </tr>
         </thead>
         <tbody>
-          {orders.map(order => (
-            <Fragment key={order.id}>
-            <tr>
+          {orders.map(order => {
+            const customer = orderListCustomerDetails(order);
+            return (
+              <Fragment key={order.id}>
+              <tr>
               <td>
                 <Link href={`/orders/${order.id}`}><strong>{order.order_number || order.external_order_id}</strong></Link>
                 <span className="subtle">{order.source.toUpperCase()} · {order.external_order_id}</span>
@@ -77,8 +80,9 @@ export function OrderTable({ orders, showQuickBook = false, showDetails = false 
                 {isUrgentDeliveryOrder(order) ? <span className="pill danger" title="Customer asked in Chatwoot for faster delivery">Needs it sooner</span> : null}
               </td>
               <td>
-                <strong>{order.customer_name || 'Customer name not provided'}</strong>
-                <span className="subtle">{order.phone}</span>
+                <strong>{customer.recipientName}</strong>
+                {customer.billedTo ? <span className="subtle">Billed to {customer.billedTo}</span> : null}
+                <span className="subtle">{customer.phone}</span>
                 <span className="subtle">{order.email}</span>
                 <span className="subtle">{[order.city, order.state, order.pincode].filter(Boolean).join(', ')}</span>
               </td>
@@ -124,10 +128,11 @@ export function OrderTable({ orders, showQuickBook = false, showDetails = false 
                 <span className="subtle">{(order.tags || []).join(', ')}</span>
               </td>
               {showQuickBook ? <td><QuickBookButton order={order} /></td> : null}
-            </tr>
-            {showDetails ? <OrderDetailsRow order={order} colSpan={showQuickBook ? 10 : 9} /> : null}
-            </Fragment>
-          ))}
+              </tr>
+              {showDetails ? <OrderDetailsRow order={order} colSpan={showQuickBook ? 10 : 9} /> : null}
+              </Fragment>
+            );
+          })}
           {!orders.length && (
             <tr>
               <td colSpan={showQuickBook ? 10 : 9} className="empty">No matching orders.</td>
