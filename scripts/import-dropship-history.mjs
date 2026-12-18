@@ -2,6 +2,7 @@
  * Input snapshots contain customer data and must never be committed.
  */
 import fs from 'node:fs';
+import { historicalPaymentEvidence } from '../lib/dropship/reconciliation.js';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 const [opsPath, wooPath, dealerId, flag] = process.argv.slice(2);
@@ -20,9 +21,8 @@ for(const { w,o,live } of entries) {
  const cancelled = o?.status === 'cancelled' || w.status === 'cancelled';
  const evidence = [];
  if(!live) evidence.push('Not found in current WooCommerce; retained from Ops snapshot.');
- const paidInWoo = Boolean(w.date_paid || w.date_paid_gmt), paidInOps = o?.payment_status === 'paid';
- const conflict = cancelled && paidInWoo && o?.payment_status !== 'paid';
- const paymentStatus = conflict ? 'review' : paidInWoo || paidInOps ? 'paid' : 'unpaid';
+ const { status: paymentStatus, conflict, pendingNote } = historicalPaymentEvidence(w, o);
+ if(pendingNote) evidence.push(`Explicit Woo payment note: ${pendingNote}. Paid timestamp does not establish receipt of funds.`);
  if(conflict) evidence.push('Cancelled Ops order is unpaid in order header but paid in stored Woo/payment records. Refund or balance needs manual reconciliation.');
  const shipmentRecords = o?.shipment_records || [];
  const delivered = shipmentRecords.find(s => s.status === 'delivered');
