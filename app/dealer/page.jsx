@@ -29,7 +29,7 @@ export default function DealerPortal() {
   } catch(e) { setMessage(e.message); } finally { setBusy(false); }
  }
  return <main style={{ maxWidth: 1000, margin: 'auto', padding: 20 }}>
-  <header><p>Hold My Throttle · Dealer portal</p><h1>{data?.dealer.business_name || 'Your account'}</h1><button onClick={async () => { await createBrowserAuthClient().auth.signOut(); location.href='/login?next=/dealer'; }}>Sign out</button></header>
+  <header><p>Hold My Throttle · Dealer portal</p><p>Review access: new portal orders and payments are recorded for Ops review. Carrier booking and WooCommerce sync are not yet available from this portal.</p><h1>{data?.dealer.business_name || 'Your account'}</h1><button onClick={async () => { await createBrowserAuthClient().auth.signOut(); location.href='/login?next=/dealer'; }}>Sign out</button></header>
   <p role="status">{message}</p>
   {data && <p>{data.dealer.payment_terms === 'pay_later' ? `Pay later · ${data.dealer.credit_days} days from order placement` : 'Prepaid · payment verification required before shipping'}. All catalogue prices include GST.</p>}
   <h2>Place an order</h2><form onSubmit={submit} className="panel" style={{ padding: 20 }}>
@@ -40,10 +40,11 @@ export default function DealerPortal() {
   </form>
   {data && <section className="panel" style={{ padding: 20, marginTop: 20 }}><h2>Recorded outstanding</h2><p>{money(data.orders.filter(o => o.shipment_status !== 'cancelled' && o.payment_status === 'unpaid').reduce((sum, o) => sum + o.total_paise, 0))}</p><p>Based on order payment statuses. Cancelled orders and payments needing reconciliation are excluded. Bank verification is separate.</p></section>}
   <h2>Orders and payments</h2>{data?.orders.map(order => <section className="panel" key={order.id} style={{ padding: 20, marginBottom: 20 }}>
-   <h3>{order.source_order_number ? `Order #${order.source_order_number}` : `DS-${order.order_number}`} · {money(order.total_paise)}</h3><p>{new Date(order.created_at).toLocaleDateString('en-IN')} · Payment: {order.payment_status} · Shipment: {order.shipment_status}</p><p>Due: {order.due_at ? new Date(order.due_at).toLocaleDateString('en-IN') : 'Not recorded'}</p>
+   <h3>{order.source_order_number ? `Order #${order.source_order_number}` : `DS-${order.order_number}`} · {money(order.total_paise)}</h3><p>{new Date(order.created_at).toLocaleDateString('en-IN')} · Payment: {order.payment_status} · Order: {order.order_status || 'placed'} · Shipment: {order.carrier_status || order.shipment_status}</p><p>Due: {order.due_at ? new Date(order.due_at).toLocaleDateString('en-IN') : 'Not recorded'}</p>
    {order.reconciliation?.imported && <div><p>Imported history · WooCommerce #{order.woo_order_id} · Source status: {order.reconciliation.source_woo_status}</p><p>Historical prices retained. Historical due date is not established.</p>{order.reconciliation.notes?.map((note, i) => <p key={i}>{note}</p>)}</div>}
    <p>Deliver to: {order.shipping.name}, {[order.shipping.address_line1, order.shipping.city, order.shipping.state, order.shipping.pincode].filter(Boolean).join(', ')}</p>
-   {order.tracking_number && <p>{order.courier}: {order.tracking_number}</p>}
+   {order.tracking_number ? <p>AWB: <strong>{order.tracking_number}</strong> · {order.courier} {order.tracking_url && <a href={order.tracking_url} target="_blank" rel="noopener noreferrer">Track shipment</a>}</p> : <p>AWB: Not recorded</p>}
+   {order.shipment_history?.length > 0 && <details><summary>Shipment history</summary>{order.shipment_history.map((s, i) => <p key={i}>{s.courier || 'Carrier'} · AWB: {s.awb || 'Not assigned'} · {s.status} {s.tracking_url && <a href={s.tracking_url} target="_blank" rel="noopener noreferrer">Track</a>}</p>)}</details>}
    <ul>{order.items.map((item,i) => <li key={i}>{item.name} × {item.quantity} · {money(item.unit_price_paise)} each · {money(item.total_paise)} total</li>)}</ul>
    <a href={`/api/dealer/orders/${order.id}/invoice`}>Download proforma invoice</a>
    {order.payment_status !== 'paid' && order.shipment_status !== 'cancelled' && <form onSubmit={e => payment(e,order.id)} style={{ display: 'grid', gap: 10, marginTop: 15 }}><label>Transaction reference<input name="reference" required maxLength="200"/></label><label>Amount paid (₹)<input type="number" name="amount" min="0.01" step="0.01" required/></label><label>Bank transfer receipt<input type="file" name="proof" accept="application/pdf,image/jpeg,image/png" required/></label><button disabled={busy}>Submit for verification</button></form>}

@@ -6,7 +6,7 @@ import { createServiceClient, createServerAuthConfig } from './lib/supabase/serv
 import { SUPABASE_AUTH_COOKIE_OPTIONS } from './lib/supabase/auth-config.js';
 
 export async function proxy(request) {
-  if (request.nextUrl.hostname === 'dropship.holdmythrottle.com' && request.nextUrl.pathname === '/') {
+  if ((request.headers.get('host') || request.nextUrl.hostname).split(':')[0] === 'dropship.holdmythrottle.com' && request.nextUrl.pathname === '/') {
     const destination = request.nextUrl.clone(); destination.pathname = '/dealer'; return NextResponse.redirect(destination);
   }
   if (request.nextUrl.pathname === '/api/health') return NextResponse.next();
@@ -37,6 +37,7 @@ export async function proxy(request) {
   });
 
   const { data: { user } } = await supabase.auth.getUser();
+  if (!user && request.nextUrl.pathname.startsWith('/api/dealer/')) return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
   if (!user && !request.nextUrl.pathname.startsWith('/login')) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';

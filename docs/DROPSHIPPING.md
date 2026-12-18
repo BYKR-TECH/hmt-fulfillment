@@ -12,7 +12,7 @@ reads through explicit category mappings, server-priced checkout with request
 idempotency, private payment receipt uploads, manually reviewed partial payments,
 proforma PDF endpoint, initial dealer UI and administrator order/payment overview.
 
-Not production ready. Remaining release gates:
+Review deployment only. Remaining gates before dealer operational handover:
 
 - Add and test dealer management, invitation/password handover and price/term editing.
 - Add idempotent Woo order sync with reconciliation after ambiguous responses.
@@ -35,7 +35,8 @@ Not production ready. Remaining release gates:
 - Create Ride Adventure auth identity and dealer configuration, verify login and
   complete live account testing without creating real bookings for test purposes.
 
-Do not merge or deploy until these gates pass. Follow `docs/DEPLOYMENT.md`.
+Do not hand over for operational use until these gates pass. The user authorized
+a live review deployment before handover. Follow `docs/DEPLOYMENT.md`.
 
 ## Historical import
 
@@ -52,3 +53,8 @@ Historical dates, line prices, original order numbers and carrier evidence are
 retained. Source-paid is not independent bank verification. Historical due dates
 remain unset because current credit terms do not establish past agreements.
 Migration backup and customer snapshots stay outside Git.
+
+Live review preparation: Ride Adventure now has a separate auth identity; the
+imported history belongs to that dealer. The original test identity has an empty
+dealer profile for isolation checks. Credentials are stored outside Git.
+Linked shipment status/AWB data is read from Ops on each order refresh.

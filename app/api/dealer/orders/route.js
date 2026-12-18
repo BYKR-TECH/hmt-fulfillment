@@ -1,3 +1,4 @@
+import { dealerTracking } from '@/lib/dropship/tracking';
 import { dealerContext } from '@/lib/dropship/auth';
 import { catalogue } from '@/lib/dropship/catalogue';
 import { priceOrder } from '@/lib/dropship/pricing';
@@ -6,7 +7,15 @@ export async function GET() {
   const { db, dealer } = await dealerContext();
   const { data: orders, error } = await db.from('dropship_orders').select('*').eq('dealer_id', dealer.id).order('created_at', { ascending: false }).limit(1000);
   if (error) throw new Error('Orders unavailable');
-  return Response.json({ dealer: { business_name: dealer.business_name, payment_terms: dealer.payment_terms, credit_days: dealer.credit_days }, orders }, { headers: { 'Cache-Control': 'no-store' } });
+  const ids = orders.map(o => o.source_ops_order_id).filter(Boolean);
+  let sourceOrders = [], shipments = [];
+  if (ids.length) {
+   const [source, tracking] = await Promise.all([db.from('orders').select('id,status,shipment_status').in('id', ids), db.from('shipments').select('order_id,waybill,courier_code,status,updated_at').in('order_id', ids).order('updated_at', { ascending: false })]);
+   if (source.error || tracking.error) throw new Error('Shipment records unavailable');
+   sourceOrders = source.data || []; shipments = tracking.data || [];
+  }
+  const visible = orders.map(o => dealerTracking(o, sourceOrders.find(s => s.id === o.source_ops_order_id), shipments.filter(s => s.order_id === o.source_ops_order_id)));
+  return Response.json({ dealer: { business_name: dealer.business_name, payment_terms: dealer.payment_terms, credit_days: dealer.credit_days }, orders: visible }, { headers: { 'Cache-Control': 'no-store' } });
  } catch (e) { return failure(e); }
 }
 export async function POST(request) {

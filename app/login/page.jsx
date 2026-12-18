@@ -27,7 +27,8 @@ export default function LoginPage() {
       setBusy(false);
       return;
     }
-    window.location.href = new URLSearchParams(window.location.search).get('next') || '/';
+    const next = new URLSearchParams(window.location.search).get('next');
+    window.location.href = next?.startsWith('/') && !next.startsWith('//') ? next : location.hostname === 'dropship.holdmythrottle.com' ? '/dealer' : '/';
   }
 
   return (
@@ -36,7 +37,7 @@ export default function LoginPage() {
         <div className="panelHeader">
           <div>
             <p className="eyebrow">Hold My Throttle</p>
-            <h1>Operator sign in</h1>
+            <h1>Account sign in</h1>
           </div>
         </div>
         <div className="panelBody">
