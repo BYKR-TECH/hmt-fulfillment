@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { orderDisplayDetails } from '../lib/crm/order-display.js';
+import { orderDisplayDetails, orderListCustomerDetails } from '../lib/crm/order-display.js';
 import { extractOrderTaxDetails } from '../lib/crm/order-tax.js';
 import { normalizeWooCommerceOrder } from '../src/fulfillment.js';
 
@@ -141,6 +141,7 @@ test('Orders page renders full details for each row and honest missing-data labe
   const { OrderTable } = load('../components/order-table.jsx', {
     'next/link': linkMock, '@/lib/crm/data': dataMock,
     './order-contents': { OrderContents }, './status-pill': { StatusPill: ({ value }) => React.createElement('span', null, value) },
+    '@/lib/crm/order-display': { orderListCustomerDetails },
     '@/lib/crm/constants': { STATUS_FILTERS: [] },
     '@/lib/crm/urgent-delivery': { isUrgentDeliveryOrder: () => false }
   });
@@ -154,6 +155,7 @@ test('page navigation preserves active filters and resets pagination when filter
   const page = load('../app/orders/page.jsx', {
     'next/link': linkMock, '@/components/app-shell': { AppShell: ({ children }) => React.createElement('main', null, children) },
     '@/components/manual-order-form': { ManualOrderForm: () => null },
+    '@/components/woo-refresh-button': { WooRefreshButton: () => React.createElement('button', null, 'Refresh WooCommerce orders') },
     '@/components/order-table': { OrderFilters: () => React.createElement('form', { action: '/orders' }), OrderTable: ({ showDetails }) => { assert.equal(showDetails, true); return null; } },
     '@/lib/crm/data': { listOrdersPage: async options => { assert.equal(options.page, '2'); return { orders: [], total: 664, page: 2, pageSize: 50, pageCount: 14 }; } }
   }).default;
@@ -173,6 +175,7 @@ test('order and GST amounts retain paise instead of rounding fractional tax to z
   const { OrderTable } = load('../components/order-table.jsx', {
     'next/link': linkMock, '@/lib/crm/data': api, './order-contents': { OrderContents },
     './status-pill': { StatusPill: ({ value }) => React.createElement('span', null, value) },
+    '@/lib/crm/order-display': { orderListCustomerDetails },
     '@/lib/crm/constants': { STATUS_FILTERS: [] },
     '@/lib/crm/urgent-delivery': { isUrgentDeliveryOrder: () => false }
   });

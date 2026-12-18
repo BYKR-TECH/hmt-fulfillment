@@ -209,6 +209,22 @@ textarea {
   margin-bottom: 18px;
 }
 
+.headerAction {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.headerAction .sidebarSyncStatus {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.headerAction .sidebarSyncStatus.dangerText {
+  color: var(--accent);
+}
+
 .eyebrow {
   color: var(--muted);
   font-size: 12px;
