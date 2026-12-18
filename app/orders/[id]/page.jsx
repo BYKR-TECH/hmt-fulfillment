@@ -9,7 +9,7 @@ import { ShipmentForm } from '@/components/shipment-form';
 import { ShipmentActions } from '@/components/shipment-actions';
 import { ShippingLabelUpload } from '@/components/shipping-label-upload';
 import { StatusPill } from '@/components/status-pill';
-import { COMMUNICATION_TYPES, isTerminalOrderStatus } from '@/lib/crm/constants';
+import { COMMUNICATION_TYPES } from '@/lib/crm/constants';
 import { formatCurrency, getOrder, shipmentFailureReason } from '@/lib/crm/data';
 import { getCrmSettings } from '@/lib/crm/data-settings';
 
@@ -27,7 +27,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
   // A paid order may need additional shipment legs after its original fulfillment
   // (for example, a replacement, reverse pickup, or RTO). Keep booking available
   // for those orders; cancelled and unpaid orders remain ineligible.
-  const canBookShipment = paid && !isTerminalOrderStatus(order.internal_status);
+  const canBookShipment = paid && ![order.internal_status, order.status].some(status => ['cancelled', 'canceled', 'not_paid', 'merged'].includes(String(status || '').trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_')));
   const communicationOptions = COMMUNICATION_TYPES.filter(([type]) => {
     if (type === 'tracking-link') return Boolean(order.tracking_url || order.awb_number);
     if (type === 'feedback-request' || type === 'review-request') return ['delivered', 'installation_pending', 'completed', 'fulfilled_no_tracking'].includes(order.internal_status);
