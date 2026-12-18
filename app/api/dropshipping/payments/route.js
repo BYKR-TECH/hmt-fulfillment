@@ -1,8 +1,9 @@
+import { isDealerSameOrigin } from '@/lib/dropship/origin';
 import { requirePermission } from '@/lib/current-user';
 import { createServiceClient } from '@/lib/supabase/server';
 export async function POST(request) {
  try {
-  if (request.headers.get('origin') !== new URL(request.url).origin) return new Response('Invalid origin', { status: 403 });
+  if (!isDealerSameOrigin(request)) return new Response('Invalid origin', { status: 403 });
   const actor = await requirePermission('admin'), form = await request.formData();
   const action = form.get('action');
   if (!['accept', 'reject'].includes(action)) return new Response('Invalid action', { status: 400 });
