@@ -36,3 +36,19 @@ Not production ready. Remaining release gates:
   complete live account testing without creating real bookings for test purposes.
 
 Do not merge or deploy until these gates pass. Follow `docs/DEPLOYMENT.md`.
+
+## Historical import
+
+`scripts/import-dropship-history.mjs` reads private Ops/Woo snapshots from paths
+outside Git and requires an explicit destination dealer UUID. It previews by
+default; `--apply` inserts missing orders. Source Woo IDs are unique, and an
+existing order assigned to another dealer stops the import. Existing imported
+orders are not silently overwritten. Review newer evidence before updating one.
+
+The local TEST dealer now contains nine matching Ride Adventure source orders.
+Two cancelled Ops orders are absent from live Woo and have conflicting payment
+evidence; they remain visible with review notes, excluded from recorded unpaid.
+Historical dates, line prices, original order numbers and carrier evidence are
+retained. Source-paid is not independent bank verification. Historical due dates
+remain unset because current credit terms do not establish past agreements.
+Migration backup and customer snapshots stay outside Git.
