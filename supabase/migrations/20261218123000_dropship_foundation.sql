@@ -68,3 +68,28 @@ revoke all on public.dropship_dealers, public.dropship_catalog_rules, public.dro
 grant all on public.dropship_dealers, public.dropship_catalog_rules, public.dropship_orders, public.dropship_payment_submissions to service_role;
 grant usage, select on sequence public.dropship_orders_order_number_seq to service_role;
 insert into storage.buckets (id,name,public) values ('dropship-payment-proofs','dropship-payment-proofs',false) on conflict (id) do nothing;
+
+-- Serialize payment review per order. Accepted amounts, status and audit fields
+-- are committed together, so partial payments never mark an order fully paid.
+create function public.dropship_review_payment(p_payment_id uuid, p_accept boolean, p_actor uuid)
+returns void language plpgsql security invoker set search_path = public as $$
+declare v_order uuid; v_total bigint; v_paid bigint; v_status text;
+begin
+ if not exists (select 1 from public.users where auth_user_id = p_actor and active and role = 'admin') then
+  raise exception 'Administrator required';
+ end if;
+ select order_id into strict v_order from public.dropship_payment_submissions where id = p_payment_id;
+ select total_paise into strict v_total from public.dropship_orders where id = v_order for update;
+ select status into strict v_status from public.dropship_payment_submissions where id = p_payment_id for update;
+ if v_status <> 'pending' then raise exception 'Payment already reviewed'; end if;
+ select coalesce(sum(amount_paise),0) into v_paid from public.dropship_payment_submissions where order_id = v_order and status = 'accepted';
+ if p_accept then
+  select v_paid + amount_paise into v_paid from public.dropship_payment_submissions where id = p_payment_id;
+  if v_paid > v_total then raise exception 'Payment exceeds outstanding balance'; end if;
+ end if;
+ update public.dropship_payment_submissions set status = case when p_accept then 'accepted' else 'rejected' end, reviewed_at = now(), reviewed_by = p_actor where id = p_payment_id;
+ update public.dropship_orders set payment_status = case when v_paid = v_total then 'paid' else 'unpaid' end, paid_at = case when v_paid = v_total then now() else null end, verified_by = p_actor where id = v_order;
+end;
+$$;
+revoke all on function public.dropship_review_payment(uuid,boolean,uuid) from public, anon, authenticated;
+grant execute on function public.dropship_review_payment(uuid,boolean,uuid) to service_role;

@@ -28,6 +28,7 @@ const nav = [
   ['/abandoned-carts', 'Abandoned carts', ShoppingCart],
   ['/print', 'Print labels', Printer],
   ['/orders', 'Orders', ClipboardList],
+  ['/dropshipping', 'Dropshipping', Users],
   ['/packing', 'Packing Queue', Boxes],
   ['/urgent-delivery', 'Need it sooner', Clock],
   ['/shipments', 'Shipment Booking', Truck],
