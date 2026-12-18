@@ -1,3 +1,4 @@
+import { isDealerSameOrigin } from '@/lib/dropship/origin';
 import { dealerTracking } from '@/lib/dropship/tracking';
 import { dealerContext } from '@/lib/dropship/auth';
 import { catalogue } from '@/lib/dropship/catalogue';
@@ -20,7 +21,7 @@ export async function GET() {
 }
 export async function POST(request) {
  try {
-  if (request.headers.get('origin') !== new URL(request.url).origin) return Response.json({ error: 'Invalid origin' }, { status: 403 });
+  if (!isDealerSameOrigin(request)) return Response.json({ error: 'Invalid origin' }, { status: 403 });
   const { db, dealer } = await dealerContext();
   const body = await request.json();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id || '')) throw new Error('Invalid request ID');

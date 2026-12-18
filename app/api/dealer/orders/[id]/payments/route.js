@@ -1,8 +1,9 @@
+import { isDealerSameOrigin } from '@/lib/dropship/origin';
 import { dealerContext } from '@/lib/dropship/auth';
 import { randomUUID } from 'node:crypto';
 export async function POST(request, { params }) {
  try {
-  if (request.headers.get('origin') !== new URL(request.url).origin) return Response.json({ error: 'Invalid origin' }, { status: 403 });
+  if (!isDealerSameOrigin(request)) return Response.json({ error: 'Invalid origin' }, { status: 403 });
   const { db, dealer } = await dealerContext(); const { id } = await params;
   const { data: order, error } = await db.from('dropship_orders').select('id,payment_status').eq('id', id).eq('dealer_id', dealer.id).maybeSingle();
   if (error || !order) return Response.json({ error: 'Order not found' }, { status: 404 });
