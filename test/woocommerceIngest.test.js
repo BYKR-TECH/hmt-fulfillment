@@ -36,6 +36,15 @@ test('accepts wrapped Woo payloads and maps pending payment', () => {
   assert.equal(normalized.order.status, 'pending');
 });
 
+test('explicit on-hold status remains unpaid even when Woo retains a historic paid date', () => {
+  const onHold = sampleWooOrder();
+  onHold.status = 'on-hold';
+  const normalized = normalizeWooCommerceOrder(onHold);
+  assert.equal(normalized.order.payment_status, 'pending');
+  assert.equal(normalized.order.status, 'pending');
+  assert.equal(normalized.payment.paid_amount, 0);
+});
+
 test('only creates paid Woo orders while retaining status sync for existing orders', () => {
   assert.equal(shouldPersistWooCommerceOrder({ payment_status: 'paid' }, null), true);
   assert.equal(shouldPersistWooCommerceOrder({ payment_status: 'pending' }, null), false);
