@@ -465,19 +465,23 @@ function mapWooPaymentStatus(order) {
     return 'not_paid';
   }
   if (status === 'refunded') return 'refunded';
-  if (order.date_paid || order.date_paid_gmt) return 'paid';
-  if (['processing', 'completed', 'shipped'].includes(status)) return 'paid';
+  // WooCommerce statuses are authoritative when an operator explicitly moves
+  // a previously paid order back to an unpaid workflow. Woo keeps the historic
+  // date_paid value, so checking it first would incorrectly re-import an
+  // on-hold order into Ops as paid.
   if (status === 'on-hold') return 'pending';
   if (status === 'pending') return 'pending';
+  if (order.date_paid || order.date_paid_gmt) return 'paid';
+  if (['processing', 'completed', 'shipped'].includes(status)) return 'paid';
   return status || 'pending';
 }
 
 function mapWooStatus(status) {
   switch (String(status || '').toLowerCase()) {
     case 'pending':
+    case 'on-hold':
       return 'pending';
     case 'processing':
-    case 'on-hold':
       return 'paid';
     case 'completed':
       return 'fulfilled';
