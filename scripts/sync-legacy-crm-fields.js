@@ -63,9 +63,6 @@ function buildCrmPatch(order) {
     external_order_id: order.wix_order_id || null,
     source: 'wix',
     internal_status: legacyInternalStatus(order),
-    installation_status: order.shipment_status === 'delivered' ? 'not_contacted' : 'not_contacted',
-    installation_method: 'unknown',
-    feedback_status: 'feedback_pending',
     bike_model: extractBikeModel(firstItem),
     product_variant: firstItem.productName?.original || firstItem.productName?.translated || firstItem.productName || '',
     quantity: Number(firstItem.quantity || 1),
@@ -84,7 +81,7 @@ function legacyInternalStatus(order) {
   if (!isPaidStatus(order.payment_status)) return 'not_paid';
   const shipmentStatus = order.shipment_status || '';
   const hasTracking = Boolean(order.shipment_waybill);
-  if (shipmentStatus === 'delivered') return 'installation_pending';
+  if (shipmentStatus === 'delivered') return 'delivered';
   if (shipmentStatus === 'in-transit') return 'in_transit';
   if (shipmentStatus === 'pending-international') return 'shipment_booked';
   if (hasTracking) return 'shipment_booked';

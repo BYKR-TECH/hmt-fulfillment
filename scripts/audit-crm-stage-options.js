@@ -2,9 +2,6 @@ import { readFileSync } from 'node:fs';
 import {
   BOOKING_COURIERS,
   COURIERS,
-  FEEDBACK_STATUSES,
-  INSTALLATION_METHODS,
-  INSTALLATION_STATUSES,
   ORDER_STATUSES,
   PAYMENT_STATUSES,
   SHIPMENT_STATUSES,
@@ -16,9 +13,6 @@ const failures = [];
 
 checkUnique('ORDER_STATUSES', ORDER_STATUSES);
 checkUnique('SHIPMENT_STATUSES', SHIPMENT_STATUSES);
-checkUnique('INSTALLATION_STATUSES', INSTALLATION_STATUSES);
-checkUnique('INSTALLATION_METHODS', INSTALLATION_METHODS);
-checkUnique('FEEDBACK_STATUSES', FEEDBACK_STATUSES);
 checkUnique('COURIERS', COURIERS);
 checkUnique('PAYMENT_STATUSES', PAYMENT_STATUSES);
 
@@ -35,9 +29,6 @@ const orderDetailForm = readFileSync('components/order-detail-form.jsx', 'utf8')
 [
   'ORDER_STATUSES',
   'SHIPMENT_STATUSES',
-  'INSTALLATION_STATUSES',
-  'INSTALLATION_METHODS',
-  'FEEDBACK_STATUSES',
   'PAYMENT_STATUSES',
   'COURIERS'
 ].forEach(name => {
@@ -74,9 +65,6 @@ console.log(
       counts: {
         orderStatuses: ORDER_STATUSES.length,
         shipmentStatuses: SHIPMENT_STATUSES.length,
-        installationStatuses: INSTALLATION_STATUSES.length,
-        installationMethods: INSTALLATION_METHODS.length,
-        feedbackStatuses: FEEDBACK_STATUSES.length,
         couriers: COURIERS.length,
         paymentStatuses: PAYMENT_STATUSES.length,
         bookingCouriers: BOOKING_COURIERS.length,

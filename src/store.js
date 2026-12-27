@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { buildAudit, buildOrderShipmentSummary, normalizeShipmentRecord, normalizeWixOrder, normalizeAmazonOrder, normalizeWooCommerceOrder } from './fulfillment.js';
+import { buildAudit, buildOrderShipmentSummary, normalizeShipmentRecord, normalizeWixOrder, normalizeWooCommerceOrder } from './fulfillment.js';
 import { getConfig } from './config.js';
 import { isSupabaseConfigured, SupabaseRestClient } from './supabase.js';
 import { isWooCommerceRawOrder } from './wooOrderShape.js';
@@ -27,16 +27,6 @@ export async function listDashboardOrders({ queue = 'needs_packing', limit = 100
   const querySuffix = `&order=source_created_at.desc&limit=${Math.min(Math.max(Number(limit) || 100, 1), 200)}`;
   const rows = await selectOrdersWithSchemaFallback(supabase, querySuffix);
   return rows.filter(order => matchesDashboardQueue(order, normalizeDashboardQueue(queue)));
-}
-
-export async function listInternationalExportOrders({ limit = 500 } = {}) {
-  const supabase = getSupabaseClient();
-  if (!supabase) return [];
-  const rows = await selectOrdersWithSchemaFallback(
-    supabase,
-    `&order=source_created_at.desc&limit=${Math.min(Math.max(Number(limit) || 500, 1), 1000)}`
-  );
-  return rows.filter(isExportableInternationalOrder);
 }
 
 export async function findShipmentByOrderId(orderId) {
@@ -124,15 +114,6 @@ export async function findDeliveredShipmentForOrder(orderId) {
   return rows?.[0] ? denormalizeShipment(rows[0]) : null;
 }
 
-export async function listShipmentAttempts(shipmentId) {
-  const supabase = getSupabaseClient();
-  if (!supabase || !shipmentId) return [];
-  return supabase.select(
-    'shipment_attempts',
-    `shipment_id=eq.${encodeURIComponent(shipmentId)}&order=created_at.desc&limit=10`
-  );
-}
-
 export async function updateOrderWixFulfillment(id, fields) {
   const supabase = getSupabaseClient();
   if (!supabase) return null;
@@ -144,27 +125,6 @@ export async function updateOrderWixFulfillment(id, fields) {
     ...(Object.hasOwn(fields, 'fulfillmentStatus') ? { fulfillment_status: fields.fulfillmentStatus } : {}),
     updated_at: new Date().toISOString()
   });
-}
-
-export async function updateShipmentLabel(id, fields) {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
-  const shipment = await supabase.patch('shipments', `id=eq.${encodeURIComponent(id)}`, {
-    label_url: fields.label_url || null,
-    label_format: fields.label_format || null,
-    label_generated_at: fields.label_generated_at || null,
-    label_error: fields.label_error || null,
-    updated_at: new Date().toISOString()
-  });
-  if (shipment?.order_id) {
-    await supabase.patch('orders', `id=eq.${shipment.order_id}`, {
-      shipment_label_url: shipment.label_url || null,
-      shipment_label_format: shipment.label_format || null,
-      shipment_label_error: shipment.label_error || null,
-      updated_at: new Date().toISOString()
-    });
-  }
-  return shipment;
 }
 
 export async function upsertWixOrder(order) {
@@ -227,86 +187,6 @@ export async function upsertWixFulfillmentTracking(order, fulfillments = []) {
   }
 
   return { persisted };
-}
-
-export async function packOrder(orderId) {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
-
-  const existing = await supabase.select('pick_pack_tasks', `order_id=eq.${encodeURIComponent(orderId)}&limit=1`);
-  const now = new Date().toISOString();
-
-  if (existing && existing.length > 0) {
-    return supabase.patch('pick_pack_tasks', `id=eq.${existing[0].id}`, {
-      status: 'packed',
-      packed_at: now,
-      updated_at: now
-    });
-  } else {
-    return supabase.insert('pick_pack_tasks', {
-      order_id: orderId,
-      status: 'packed',
-      packed_at: now
-    });
-  }
-}
-
-export async function logBuyerCall(orderId, callStatus, notes) {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
-
-  const now = new Date().toISOString();
-  const normalizedStatus = normalizeBuyerCallStatus(callStatus);
-
-  const updatedOrder = await supabase.patch('orders', `id=eq.${encodeURIComponent(orderId)}`, {
-    buyer_call_status: normalizedStatus,
-    buyer_call_notes: notes || null,
-    buyer_called_at: now,
-    updated_at: now
-  });
-
-  await supabase.insert('buyer_calls', {
-    order_id: orderId,
-    call_status: normalizedStatus,
-    notes: notes || null,
-    called_at: now
-  });
-
-  return updatedOrder;
-}
-
-/**
- * Locally mark an order as fulfilled so it drops out of the packing/booking queues.
- * Does not call Wix — use syncBookedShipmentToWix for that.
- *
- * @param {string} orderId  DB order UUID
- */
-export async function markOrderFulfilled(orderId) {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
-  return supabase.patch('orders', `id=eq.${encodeURIComponent(orderId)}`, {
-    fulfillment_status: 'FULFILLED',
-    updated_at: new Date().toISOString()
-  });
-}
-
-export async function updateShipmentStatus(shipmentId, status) {
-
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
-
-  const now = new Date().toISOString();
-
-  const shipment = await supabase.patch('shipments', `id=eq.${encodeURIComponent(shipmentId)}`, {
-    status: status,
-    updated_at: now
-  });
-
-  if (shipment) {
-    await syncOrderShipmentSummary(supabase, shipment);
-  }
-
-  return shipment;
 }
 
 /**
@@ -583,7 +463,7 @@ function buildWixCrmStatusPatch(existingOrder, sourceOrder) {
 }
 
 function internalStatusForShipment(status) {
-  if (status === 'delivered') return 'installation_pending';
+  if (status === 'delivered') return 'delivered';
   if (status === 'out_for_delivery' || status === 'out-for-delivery') return 'out_for_delivery';
   if (status === 'in_transit' || status === 'in-transit') return 'in_transit';
   if (status === 'picked_up' || status === 'picked-up' || status === 'dispatched') return 'pickup_pending';
@@ -718,10 +598,6 @@ function denormalizeShipment(row) {
   };
 }
 
-function orderSelect() {
-  return orderSelectColumns({ includeBuyerCalls: true });
-}
-
 function orderSelectColumns({ includeBuyerCalls }) {
   return [
     'select=id,wix_order_id,external_order_id,order_number,source,status,payment_status,fulfillment_status,currency,total_amount,shipping_amount,selected_shipping_title,whatsapp_number,courier,awb_number,tracking_url,shipping_address_id',
@@ -829,12 +705,6 @@ function normalizeCrmStatus(status) {
   return String(status || '').trim().toLowerCase().replace(/-/g, '_');
 }
 
-function normalizeBuyerCallStatus(status) {
-  if (status === 'completed') return 'answered_confirmed';
-  if (status === 'retry') return 'no_answer';
-  return status;
-}
-
 function inferShipmentStatusFromWixFulfillment(fulfillment) {
   const status = String(fulfillment.status || fulfillment.fulfillmentStatus || '').trim().toLowerCase();
   if (status.includes('deliver')) return 'delivered';
@@ -859,17 +729,6 @@ function getPackStatus(order) {
   return tasks[0]?.status || 'open';
 }
 
-function isExportableInternationalOrder(order) {
-  const country = order.raw_order?.shippingInfo?.logistics?.shippingDestination?.address?.country;
-  const normalizedCountry = String(country || '').trim().toUpperCase();
-  const isInternational = normalizedCountry && !['IN', 'IND', 'INDIA'].includes(normalizedCountry);
-  return (
-    isInternational &&
-    !order.shipment_waybill &&
-    ['PAID', 'APPROVED'].includes(order.payment_status || order.status || '')
-  );
-}
-
 async function readStore() {
   try {
     const raw = await readFile(STORE_PATH, 'utf8');
@@ -885,84 +744,7 @@ async function writeStore(shipments) {
   await writeFile(STORE_PATH, JSON.stringify(shipments, null, 2));
 }
 
-/**
- * Detect a Postgres unique-constraint violation (error code 23505) returned
- * as an error message from the Supabase REST client.
- */
-function isUniqueViolation(error) {
-  const msg = String(error?.message || '');
-  return msg.includes('23505') || msg.includes('unique constraint') || msg.includes('duplicate key');
-}
-
-export async function upsertAmazonOrder(amazonPayload) {
-  const supabase = getSupabaseClient();
-  if (!supabase) return null;
-  return upsertSupabaseAmazonOrder(supabase, amazonPayload);
-}
-
-export async function upsertAmazonOrders(orders) {
-  const results = [];
-  for (const order of orders) {
-    results.push(await upsertAmazonOrder(order));
-  }
-  return results.filter(Boolean);
-}
-
-async function upsertSupabaseAmazonOrder(supabase, amazonPayload) {
-  const normalized = normalizeAmazonOrder(amazonPayload, getConfig());
-  const existingOrder = await findSupabaseOrderByAmazonId(supabase, normalized.order.external_order_id);
-  const customer = await upsertAmazonCustomer(supabase, normalized.customer);
-  const shippingAddress = existingOrder?.shipping_address_id
-    ? { id: existingOrder.shipping_address_id }
-    : await insertAddress(supabase, customer.id, normalized.shippingAddress);
-  const billingAddress = existingOrder?.billing_address_id
-    ? { id: existingOrder.billing_address_id }
-    : await insertAddress(supabase, customer.id, normalized.billingAddress);
-  const orderRow = {
-    ...normalized.order,
-    customer_id: customer.id,
-    shipping_address_id: shippingAddress?.id || null,
-    billing_address_id: billingAddress?.id || null,
-    updated_at: new Date().toISOString()
-  };
-  const savedOrder = await supabase.upsert('orders', orderRow, 'source,external_order_id');
-
-  for (const item of normalized.items) {
-    await supabase.upsert('order_items', { ...item, order_id: savedOrder.id }, 'order_id,wix_line_item_id');
-    if (item.sku) {
-      await supabase.upsert(
-        'inventory_items',
-        {
-          sku: item.sku,
-          product_name: item.product_name,
-          hsn_code: item.hsn_code,
-          default_weight_grams: item.weight ? item.weight * 1000 : null
-        },
-        'sku'
-      );
-    }
-  }
-
-  await supabase.upsert('payment_refs', { ...normalized.payment, order_id: savedOrder.id }, 'order_id');
-  await writeAudit(
-    supabase,
-    'orders',
-    savedOrder.id,
-    existingOrder ? 'amazon_resync' : 'amazon_import',
-    existingOrder,
-    savedOrder,
-    'amazon order sync'
-  );
-  return savedOrder;
-}
-
-async function findSupabaseOrderByAmazonId(supabase, amazonOrderId) {
-  if (!amazonOrderId) return null;
-  const rows = await supabase.select('orders', `external_order_id=eq.${encodeURIComponent(amazonOrderId)}&source=eq.amazon&limit=1`);
-  return rows[0] || null;
-}
-
-async function upsertAmazonCustomer(supabase, customer) {
+async function upsertCustomerByContact(supabase, customer) {
   if (customer.email) {
     const existing = await supabase.select('customers', `email=eq.${encodeURIComponent(customer.email)}&limit=1`);
     if (existing && existing.length > 0) {
@@ -1005,7 +787,7 @@ async function upsertSupabaseWooCommerceOrder(supabase, wooPayload) {
   const wooOrderId = normalized.order.woo_order_id;
   const existingOrder = await findSupabaseOrderByWooId(supabase, wooOrderId);
   if (!shouldPersistWooCommerceOrder(normalized.order, existingOrder)) return null;
-  const customer = await upsertAmazonCustomer(supabase, normalized.customer);
+  const customer = await upsertCustomerByContact(supabase, normalized.customer);
   const shippingAddress = existingOrder?.shipping_address_id
     ? { id: existingOrder.shipping_address_id }
     : await insertAddress(supabase, customer.id, normalized.shippingAddress);
@@ -1026,7 +808,7 @@ async function upsertSupabaseWooCommerceOrder(supabase, wooPayload) {
   try {
     savedOrder = await supabase.upsert('orders', orderRow, 'woo_order_id');
   } catch (error) {
-    // Fallback when migration 016 has not been applied yet: reuse Amazon-style source+external unique index.
+    // Fallback when migration 016 has not been applied yet: reuse the source+external unique index.
     if (!String(error.message || error).includes('woo_order_id')) throw error;
     const { woo_order_id: _ignored, ...withoutWooColumn } = orderRow;
     savedOrder = await supabase.upsert('orders', withoutWooColumn, 'source,external_order_id');

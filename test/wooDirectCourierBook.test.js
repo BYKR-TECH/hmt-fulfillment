@@ -38,7 +38,7 @@ test('direct courier gate allows woocommerce and woo aliases', () => {
   assert.equal(isDirectCourierBookableSource('woo'), true);
   assert.equal(isDirectCourierBookableSource('WooCommerce'), true);
   assert.equal(isDirectCourierBookableSource('wix'), true);
-  assert.equal(isDirectCourierBookableSource('amazon'), true);
+  assert.equal(isDirectCourierBookableSource('amazon'), false);
   assert.equal(isDirectCourierBookableSource('manual'), false);
   assert.equal(isDirectCourierBookableSource(''), true); // empty source defaults to wix legacy
   assert.equal(normalizeDirectBookingSource('WOO'), 'woo');
@@ -47,11 +47,11 @@ test('direct courier gate allows woocommerce and woo aliases', () => {
 test('direct courier gate keeps manual orders on manual AWB', () => {
   assert.equal(
     directCourierBookingDeniedReason({ source: 'manual', external_order_id: 'MAN-1' }),
-    'Direct courier booking is currently wired for Wix, Amazon, and WooCommerce orders. Use manual AWB save for manual orders.'
+    'Direct courier booking is currently wired for Wix and WooCommerce orders. Use manual AWB save for manual orders.'
   );
   assert.equal(
     directCourierBookingDeniedReason({ source: 'woocommerce' }),
-    'Direct courier booking is currently wired for Wix, Amazon, and WooCommerce orders. Use manual AWB save for manual orders.'
+    'Direct courier booking is currently wired for Wix and WooCommerce orders. Use manual AWB save for manual orders.'
   );
   assert.equal(
     directCourierBookingDeniedReason({
@@ -66,7 +66,7 @@ test('direct courier gate keeps manual orders on manual AWB', () => {
   assert.equal(hasDirectCourierBookingIdentity({}), false);
 });
 
-test('detects Woo REST raw orders and rejects Wix/Amazon shapes', () => {
+test('detects Woo REST raw orders and rejects Wix shapes', () => {
   assert.equal(isWooCommerceRawOrder(sampleWooOrder()), true);
   assert.equal(isWooCommerceSource('woocommerce'), true);
   assert.equal(isWooCommerceSource('woo'), true);
@@ -77,14 +77,6 @@ test('detects Woo REST raw orders and rejects Wix/Amazon shapes', () => {
       lineItems: [{ name: 'Kit' }],
       shippingInfo: {},
       priceSummary: { total: { amount: '1' } }
-    }),
-    false
-  );
-  assert.equal(
-    isWooCommerceRawOrder({
-      order: { AmazonOrderId: 'A1' },
-      address: { PostalCode: '560001' },
-      buyer: { BuyerName: 'Test' }
     }),
     false
   );

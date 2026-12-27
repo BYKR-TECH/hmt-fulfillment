@@ -8,15 +8,12 @@ import {
   Cog,
   Gauge,
   History,
-  Landmark,
   LogOut,
-  MessageCircle,
   PackageCheck,
   Printer,
   Settings,
   Truck,
-  Users,
-  Wrench
+  Users
 } from 'lucide-react';
 import { currentUserProfile } from '@/lib/current-user';
 import { hasPermission, permissionForPath } from '@/lib/access-control';
@@ -33,9 +30,6 @@ const nav = [
   ['/urgent-delivery', 'Need it sooner', Clock],
   ['/shipments', 'Shipment Booking', Truck],
   ['/pickup', 'Awaiting Pickup', PackageCheck],
-  ['/installation', 'Installation', Wrench],
-  ['/feedback', 'Feedback', MessageCircle],
-  ['/finance', 'Finance', Landmark],
   ['/automation', 'Automation', Cog],
   ['/integration-errors', 'Integration Errors', AlertTriangle],
   ['/changelog', 'Changelog', History],

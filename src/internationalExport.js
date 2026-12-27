@@ -336,25 +336,6 @@ function crc32(buffer) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function internationalServiceForOrder(order, defaults) {
-  const bookedService = normalizeInternationalExportService(order.shipment_service_mode || order.shipment_service_code);
-  if (bookedService) return bookedService;
-  const title = String(order.selected_shipping_title || order.raw_order?.shippingInfo?.title || '').toLowerCase();
-  if (title.includes('saver') || title.includes('standard')) return 'DLV Saver';
-  if (title.includes('express')) return 'Deferred Express';
-  return defaults.internationalShipmentType || 'Commercial';
-}
-
-function normalizeInternationalExportService(service) {
-  const normalized = String(service || '').trim().toLowerCase();
-  if (!normalized) return '';
-  if (normalized.includes('saver') || normalized === 'dlv_saver') return 'DLV Saver';
-  if (normalized.includes('deferred') || normalized.includes('express') || normalized === 'deferred_express') {
-    return 'Deferred Express';
-  }
-  return service;
-}
-
 function itemName(item) {
   return item?.productName?.original || item?.productName?.translated || item?.name || '';
 }

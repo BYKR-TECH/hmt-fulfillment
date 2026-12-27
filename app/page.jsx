@@ -24,7 +24,7 @@ export default async function DashboardPage() {
         <div>
           <p className="eyebrow">Today</p>
           <h1>Operations command center</h1>
-          <p className="muted">A working queue for fulfillment, packing, courier tracking, installation follow-up, feedback, and support.</p>
+          <p className="muted">A working queue for fulfillment, packing, courier tracking, and support.</p>
         </div>
         <div className="toolbar">
           <form className="filters" action="/orders" style={{ margin: 0 }}>
@@ -45,7 +45,7 @@ export default async function DashboardPage() {
         ))}
       </section>
 
-      <section className="grid threeCol" style={{ marginTop: 14 }}>
+      <section className="grid twoCol" style={{ marginTop: 14 }}>
         <article className="card metric">
           <span>Average order to shipment</span>
           <strong>{summary.avgOrderToShipmentHours}h</strong>
@@ -55,11 +55,6 @@ export default async function DashboardPage() {
           <span>Average shipment to delivery</span>
           <strong>{summary.avgShipmentToDeliveryDays}d</strong>
           <small>Courier blended average</small>
-        </article>
-        <article className="card metric">
-          <span>Completion health</span>
-          <strong>{summary.installationCompletionRate}% / {summary.feedbackCompletionRate}%</strong>
-          <small>Installation / feedback</small>
         </article>
       </section>
 

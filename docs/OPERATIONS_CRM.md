@@ -8,13 +8,11 @@ Core tables:
 
 - `users`: operator profile, Supabase Auth link, role, active flag.
 - `customers`, `customer_addresses`: source-independent customer state.
-- `orders`: Wix, Amazon, and manual orders with internal status, shipment status, installation status, feedback status, Chatwoot refs, tags, notes, courier, AWB, and package data.
+- `orders`: WooCommerce, Wix, and manual orders with internal status, shipment status, Chatwoot refs, tags, notes, courier, AWB, and package data.
 - `order_items`: product lines, variants, SKU, quantity, price, HSN, tax metadata.
 - `shipments`: courier booking state, AWB, package dimensions, label, carrier response.
 - `courier_events`: normalized courier webhooks/polling events.
 - `packing_checklists`: per-order checklist items.
-- `installation_status`: install outcome, installation method, installer, date, bike photo, issue linkage, and garage contact details.
-- `feedback`: feedback, review, UGC, issue escalation.
 - `notes`: internal comments and customer/support notes.
 - `status_history`: audit trail for status and field changes.
 - `attachments`: Supabase Storage object refs for labels, invoices, packing photos, bike photos.
@@ -28,23 +26,17 @@ RLS is enabled on CRM tables. `authenticated` receives explicit grants because n
 
 CRM API routes:
 
-- `GET /api/crm/dashboard`
 - `GET /api/crm/orders`
 - `POST /api/crm/orders`
 - `GET /api/crm/orders/:id`
 - `PATCH /api/crm/orders/:id`
 - `POST /api/crm/orders/:id/shipment`
 - `POST /api/crm/orders/:id/packing`
-- `POST /api/crm/orders/:id/communication`
-- `GET /api/crm/integration-errors`
 
 Integration-ready routes:
 
 - `POST /api/integrations/wix/sync`
-- `POST /api/integrations/amazon/sync`
 - `POST /api/webhooks/couriers/:courier`
-
-Existing legacy routes remain in `src/server.js` and can be run with `npm run legacy:dev`.
 
 ## Frontend Structure
 
@@ -56,8 +48,6 @@ Pages:
 - `/packing`: packing queue
 - `/shipments`: shipment booking queue
 - `/pickup`: booked outbound shipments awaiting pickup; Mark picked up records collection and sends Wix fulfillment. If Wix fails, retry fulfillment under Already picked up.
-- `/installation`: installation follow-up
-- `/feedback`: feedback/review queue
 - `/integration-errors`: failed sync/webhook/API page
 - `/settings`: roles, courier, auth, integration readiness
 - `/login`: Supabase email/password sign-in
@@ -75,7 +65,7 @@ Components:
 
 ## Integration Architecture
 
-All integrations normalize external state into Supabase first. The UI reads Supabase, not Wix, Amazon, Chatwoot, or courier dashboards.
+All integrations normalize external state into Supabase first. The UI reads Supabase, not WooCommerce, Wix, Chatwoot, or courier dashboards.
 
 Wix:
 
@@ -83,13 +73,6 @@ Wix:
 - Preserve `wix_order_id`, `external_order_id`, raw payload versions, fulfillment status.
 - After shipment booking, push AWB/tracking details back to Wix.
 - Store failures in `integration_errors`.
-
-Amazon:
-
-- Pull SP-API order/product/customer-safe fields.
-- Store source as `amazon` and external order ID.
-- Incomplete address/phone data is flagged for manual correction.
-- Duplicate checks compare phone, email, address, product, order date, external ID.
 
 Couriers:
 
@@ -102,22 +85,17 @@ Chatwoot:
 
 - CRM stores contact/conversation IDs and last communication metadata.
 - Operators open Chatwoot externally.
-- CRM buttons record intent for tracking link, installation guide/video, feedback request, and review request.
 
 ## Operator Workflow
 
-1. New orders arrive from Wix/Amazon/manual creation.
+1. New orders arrive from WooCommerce/Wix/manual creation.
 2. Operator verifies customer, address, bike, product variant, payment, and duplicate risk.
 3. Packing operator completes checklist, uploads photo, enters package dimensions/weight.
 4. Operations books courier shipment or manually adds AWB.
 5. Pickup queue tracks ready, pending, failed pickup, and manual override cases.
 6. Courier webhooks/polling update in-transit, OFD, delivered, failed, RTO, lost/damaged.
-7. Delivery triggers installation pending.
-8. Support records whether installation was DIY, at the Hold My Throttle Bengaluru store, or at a nearby garage.
-9. For garage installs, support captures garage name, contact person, phone, email, address, city, state, and pincode.
-10. Support sends guide/video, marks installation outcome, or creates an issue.
-11. Feedback status and communication history track follow-up.
-12. Completed orders retain timeline, notes, attachments, courier events, feedback, and support history.
+7. Delivery moves the order to Delivered.
+8. Completed orders retain timeline, notes, attachments, courier events, and support history.
 
 ## Setup
 
@@ -147,7 +125,7 @@ Required production env:
 - `CHATWOOT_API_TOKEN` for contact and conversation management
 - `CHATWOOT_BOT_ACCESS_TOKEN` for Rocker AgentBot outgoing messages
 - `CHATWOOT_BOT_ID` for assigning order conversations to Rocker
-- Wix, Amazon, Delhivery, FedEx, Shree Maruti credentials as needed.
+- WooCommerce, Wix, Delhivery, FedEx, Shree Maruti credentials as needed.
 
 Order confirmations, shipment and delivery updates, tracking messages, and
 abandoned cart messages require both Rocker bot settings. The sender will not
@@ -163,15 +141,14 @@ merging a release that uses them.
 4. Create `crm-attachments` storage bucket using migration.
 5. Add env vars in Vercel.
 6. Deploy with Vercel using `npm run build`.
-7. Configure Wix/Amazon sync cron or scheduled Vercel function.
+7. Configure order sync cron or scheduled Vercel function.
 8. Configure courier webhook URLs to `/api/webhooks/couriers/:courier`.
 
 ## Roadmap
 
-- Replace placeholder Wix/Amazon route bodies with full adapters using existing `src/wix.js` and Amazon SP-API.
 - Add signed Supabase Storage upload widgets.
 - Add role-aware server-side guards inside CRM API routes.
 - Add Vercel Cron for courier polling and follow-up task creation.
 - Add bulk order import reconciliation screen.
 - Add SLA alerts for stuck statuses.
-- Add analytics exports for shipment cost, courier SLA, install rate, feedback rate, warranty rate.
+- Add analytics exports for shipment cost and courier SLA.

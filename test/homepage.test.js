@@ -14,9 +14,8 @@ const { transformSync } = require('next/dist/build/swc');
 async function renderHomepage({ orders = [] } = {}) {
   const summary = {
     newOrders: 7, ordersToPack: 6, shipmentsToBook: 5, pickupPending: 4,
-    deliveredToday: 3, installationDue: 2, feedbackDue: 1, openIssues: 0,
-    avgOrderToShipmentHours: 18, avgShipmentToDeliveryDays: 3.2,
-    installationCompletionRate: 80, feedbackCompletionRate: 70
+    deliveredToday: 3, openIssues: 0,
+    avgOrderToShipmentHours: 18, avgShipmentToDeliveryDays: 3.2
   };
   const mocks = {
     'next/link': { default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children), __esModule: true },

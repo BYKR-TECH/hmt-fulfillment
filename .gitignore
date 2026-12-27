@@ -17,3 +17,4 @@ exports/
 tmp/
 .codex-deploy-backup/
 *.log
+supabase/.temp/

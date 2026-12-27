@@ -1,6 +1,6 @@
 # WooCommerce → Ops order pull/sync
 
-Ops-native pull of WooCommerce orders into Hold My Throttle Ops CRM, mirroring Wix/Amazon sync.
+Ops-native pull of WooCommerce orders into Hold My Throttle Ops CRM, mirroring Wix sync.
 
 Push ingest (`POST /api/integrations/woocommerce/orders` with `x-ops-woo-secret`) remains available for optional webhooks.
 
