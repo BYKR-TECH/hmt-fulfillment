@@ -7,8 +7,6 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "legacy:start": "node src/server.js",
-    "legacy:dev": "node --watch src/server.js",
     "test": "node --test",
     "audit:crm-options": "node scripts/audit-crm-options.js",
     "audit:crm-stage-options": "node scripts/audit-crm-stage-options.js",

@@ -14,7 +14,7 @@ test('source order cancellation and unpaid restrictions survive shipment cancell
   assert.equal(orderStatusAfterShipmentCancellation({ status: 'APPROVED', payment_status: 'unpaid' }), 'not_paid');
 });
 test('cancelling a reverse pickup preserves the forward order workflow', () => {
-  assert.equal(orderStatusAfterShipmentCancellation({ status: 'fulfilled', payment_status: 'paid', internal_status: 'installation_pending' }, { direction: 'reverse' }), 'installation_pending');
+  assert.equal(orderStatusAfterShipmentCancellation({ status: 'fulfilled', payment_status: 'paid', internal_status: 'delivered' }, { direction: 'reverse' }), 'delivered');
 });
 
 import { readFileSync } from 'node:fs';

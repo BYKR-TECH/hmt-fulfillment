@@ -10,7 +10,6 @@ export function getConfig() {
   return {
     port: Number(process.env.PORT || 3000),
     publicBaseUrl: process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 3000}`,
-    autoBookWixWebhooks: process.env.AUTO_BOOK_WIX_WEBHOOKS === 'true',
     createAwbOnBook: process.env.CREATE_AWB_ON_BOOK !== 'false',
     wix: {
       authToken: process.env.WIX_AUTH_TOKEN || '',
@@ -29,18 +28,6 @@ export function getConfig() {
         intervalMs: positiveNumber(process.env.WIX_ORDER_SYNC_INTERVAL_MINUTES, 5) * 60 * 1000,
         pageSize: clamp(Number(process.env.WIX_ORDER_SYNC_PAGE_SIZE || 25), 1, 100),
         maxPages: clamp(Number(process.env.WIX_ORDER_SYNC_MAX_PAGES || 1), 1, 20)
-      }
-    },
-    amazon: {
-      clientId: process.env.AMAZON_SP_API_CLIENT_ID || '',
-      clientSecret: process.env.AMAZON_SP_API_CLIENT_SECRET || '',
-      refreshToken: process.env.AMAZON_SP_API_REFRESH_TOKEN || '',
-      marketplaceId: process.env.AMAZON_MARKETPLACE_ID || 'A21TJRUUN4KGV',
-      orderSync: {
-        enabled: process.env.AMAZON_ORDER_SYNC_ENABLED === 'true',
-        intervalMs: positiveNumber(process.env.AMAZON_ORDER_SYNC_INTERVAL_MINUTES, 15) * 60 * 1000,
-        pageSize: clamp(Number(process.env.AMAZON_ORDER_SYNC_PAGE_SIZE || 25), 1, 100),
-        maxPages: clamp(Number(process.env.AMAZON_ORDER_SYNC_MAX_PAGES || 1), 1, 20)
       }
     },
     woocommerce: {

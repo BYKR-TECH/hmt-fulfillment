@@ -12,7 +12,7 @@ const rows = [
   { id: 'packed', payment_status: 'paid', internal_status: 'packed' },
   { id: 'fulfilled', payment_status: 'PAID', internal_status: 'packed', fulfillment_status: 'FULFILLED' },
   { id: 'cancelled', payment_status: 'PAID', internal_status: 'cancelled' },
-  { id: 'issue', internal_status: 'issue_reported', installation_status: 'installed_successfully', feedback_status: 'review_received' }
+  { id: 'issue', internal_status: 'issue_reported' }
 ];
 
 async function summaryWithQueries({ legacy = false } = {}) {

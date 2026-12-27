@@ -1,5 +1,5 @@
 import { getCourierAdapter } from './couriers/index.js';
-import { findShipmentByOrderId, updateOrderWixFulfillment, upsertShipment, upsertWixOrder, upsertAmazonOrder, upsertWooCommerceOrder, findOrderById } from './store.js';
+import { findShipmentByOrderId, upsertShipment, upsertWixOrder, upsertWooCommerceOrder, findOrderById } from './store.js';
 import { syncShipmentTrackingToWix } from './wixShipmentSync.js';
 import { writeWooShipmentOnBooked } from './wooShipmentSync.js';
 import { isWooCommerceRawOrder } from './wooOrderShape.js';
@@ -92,10 +92,6 @@ export async function syncBookedShipmentToWix(order, shipment, config) {
   return wixResult;
 }
 
-export async function syncBookedShipmentToWoo(order, shipment, config) {
-  return writeWooShipmentOnBooked(order, shipment, config);
-}
-
 export async function bookWixOrderById(orderId, config, metadata = {}) {
   const order = await fetchWixOrder(orderId, config);
   return bookWixOrder(order, config, metadata);
@@ -129,97 +125,6 @@ function extractWaybill(response) {
     response?.upload_wbn ||
     ''
   );
-}
-
-function normalizeShipmentForWix(shipment) {
-  return {
-    waybill: shipment.waybill,
-    courier_code: shipment.source || shipment.courierCode || 'delhivery',
-    courier_service_code: shipment.shippingMode === 'S' ? 'surface' : 'express',
-    service_mode:
-      shipment.service_mode ||
-      shipment.internationalService ||
-      (shipment.shippingMode === 'S' ? 'Surface' : 'Express')
-  };
-}
-
-export async function bookAmazonOrder(order, config, metadata = {}) {
-  const orderId = order?.order?.AmazonOrderId || order?.external_order_id;
-  if (!orderId) throw new Error('Amazon order is missing AmazonOrderId.');
-
-  const existing = await findShipmentByOrderId(String(orderId));
-  if (existing?.status === 'booked' && !metadata.allowMultipleShipments) {
-    return { shipment: existing, skipped: true };
-  }
-
-  const persistedOrder = await upsertAmazonOrder(order);
-  const bookingConfig = withShippingMode(config, metadata.shippingMode);
-  const courier = getCourierAdapter(metadata.courierCode || 'delhivery');
-  const payload = courier.mapOrder(order, bookingConfig, {
-    internationalService: metadata.internationalService,
-    reverse: metadata.reverse,
-    orderNumberOverride: metadata.orderNumberOverride,
-    deliveryOverride: metadata.deliveryOverride,
-    courierId: metadata.courierId,
-    pickupLocation: metadata.pickupLocation
-  });
-  const pending = await upsertShipment({
-    ...metadata,
-    createNewShipment: metadata.allowMultipleShipments,
-    dbOrderId: persistedOrder?.id,
-    orderId: String(orderId),
-    orderNumber: payload.shipments?.[0]?.order || metadata.orderNumberOverride || orderId,
-    courierCode: courier.code,
-    status: bookingConfig.createAwbOnBook ? 'pending' : 'pending-zone',
-    requestPayload: payload
-  });
-
-  if (!bookingConfig.createAwbOnBook) {
-    return {
-      shipment: {
-        ...pending,
-        message: 'Queued pending. AWB creation is disabled by CREATE_AWB_ON_BOOK=false.'
-      },
-      skipped: false
-    };
-  }
-
-  try {
-    const delhiveryResponse = await courier.createShipment(payload, bookingConfig);
-    const booked = await upsertShipment({
-      ...pending,
-      status: 'booked',
-      delhiveryResponse,
-      waybill: extractWaybill(delhiveryResponse),
-      error: ''
-    });
-    await syncBookedShipmentToAmazon(persistedOrder, booked, bookingConfig);
-    return { shipment: booked, skipped: false };
-  } catch (error) {
-    const failed = await upsertShipment({
-      ...pending,
-      status: 'failed',
-      delhiveryResponse: error.carrierResponse || null,
-      error: error.message
-    });
-    throw Object.assign(error, { shipment: failed });
-  }
-}
-
-export async function syncBookedShipmentToAmazon(order, shipment, config) {
-  if (!order?.id || !shipment?.waybill) return null;
-  const { syncShipmentTrackingToAmazon } = await import('./amazonShipmentSync.js');
-  return syncShipmentTrackingToAmazon(order, shipment, config);
-}
-
-export async function bookAmazonOrderById(orderId, config, metadata = {}) {
-  const orderRow = await findOrderById(orderId);
-  if (!orderRow) throw new Error('Order not found.');
-  if (!orderRow.raw_order) throw new Error('Raw order payload is missing.');
-  return bookAmazonOrder(orderRow.raw_order, config, {
-    ...metadata,
-    dbOrderId: orderRow.id
-  });
 }
 
 export async function bookWooCommerceOrder(order, config, metadata = {}) {

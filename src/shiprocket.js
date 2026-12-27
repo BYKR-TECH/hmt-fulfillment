@@ -62,7 +62,7 @@ export function mapOrderToShiprocket(order, config, options = {}) {
   const name = [contact.firstName, contact.lastName].filter(Boolean).join(' ').trim() || 'Customer';
   const items = extractItems(order, config);
   const subtotal = items.reduce((sum, item) => sum + item.selling_price * item.units, 0) || 1;
-  const orderId = shiprocketOrderReference(options.orderNumberOverride || order?.number || order?.id || order?.order?.AmazonOrderId);
+  const orderId = shiprocketOrderReference(options.orderNumberOverride || order?.number || order?.id);
   const common = {
     is_insurance_opt: false,
     order_id: orderId,

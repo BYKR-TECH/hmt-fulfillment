@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { Pencil, X } from 'lucide-react';
-import { COURIERS, DELIVERY_METHODS, FEEDBACK_STATUSES, INSTALLATION_METHODS, INSTALLATION_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/crm/constants';
+import { COURIERS, DELIVERY_METHODS, ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/crm/constants';
 
 export function OrderDetailForm({ order, section = 'order', label }) {
   const dialogRef = useRef(null);
@@ -102,17 +102,6 @@ function SectionFields({ section, order }) {
     <Field name="awb_number" label="AWB / Porter reference" value={order.awb_number} />
     <Field name="tracking_url" label="Tracking link" value={order.tracking_url} />
   </>;
-  if (section === 'installation') return <>
-    <Select name="installation_method" label="Installation plan" value={order.installation_method} options={INSTALLATION_METHODS} labels={INSTALLATION_METHOD_LABELS} />
-    <Select name="installation_status" label="Installation status" value={order.installation_status} options={INSTALLATION_STATUSES} />
-    <Field name="install_location" label="Workshop / install location" value={order.install_location} />
-    <Field name="garage_name" label="Garage name" value={order.garage_name} />
-    <Field name="garage_contact_person" label="Garage contact" value={order.garage_contact_person} />
-    <Field name="garage_phone" label="Garage phone" value={order.garage_phone} />
-    <Field name="garage_address" label="Garage address" value={order.garage_address} />
-    <Field name="garage_city" label="Garage city" value={order.garage_city} />
-  </>;
-  if (section === 'feedback') return <Select name="feedback_status" label="Feedback status" value={order.feedback_status} options={FEEDBACK_STATUSES} />;
   return <>
     <Field name="bike_model" label="Bike model" value={order.bike_model} />
     <Field name="product_variant" label="Product variant" value={order.product_variant} />
@@ -136,6 +125,5 @@ function Select({ name, label, value = '', options, labels = {} }) {
   return <label><span>{label}</span><select name={name} defaultValue={value || ''}>{options.map(option => <option value={option} key={option}>{labels[option] || (option ? option.replaceAll('_', ' ') : 'Not set')}</option>)}</select></label>;
 }
 
-const SECTION_TITLES = { customer: 'Customer', addresses: 'Addresses', order: 'Order details', payment: 'Payment', delivery: 'Delivery / pickup', installation: 'Installation', feedback: 'Feedback' };
+const SECTION_TITLES = { customer: 'Customer', addresses: 'Addresses', order: 'Order details', payment: 'Payment', delivery: 'Delivery / pickup' };
 const DELIVERY_METHOD_LABELS = { unknown: 'Not selected', courier: 'Courier delivery', porter: 'Porter / Bengaluru quick delivery', hand_off: 'Customer pickup from workshop', install_at_hsr: 'Install directly at HSR workshop', install_at_cv_raman: 'Install directly at CV Raman Nagar workshop' };
-const INSTALLATION_METHOD_LABELS = { unknown: 'Not selected', diy: 'Customer installs themselves', nearby_garage: 'Customer-selected garage', hmt_bengaluru_store: 'HMT Bengaluru workshop' };

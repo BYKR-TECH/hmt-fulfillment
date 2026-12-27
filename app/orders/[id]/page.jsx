@@ -9,7 +9,6 @@ import { ShipmentForm } from '@/components/shipment-form';
 import { ShipmentActions } from '@/components/shipment-actions';
 import { ShippingLabelUpload } from '@/components/shipping-label-upload';
 import { StatusPill } from '@/components/status-pill';
-import { COMMUNICATION_TYPES } from '@/lib/crm/constants';
 import { formatCurrency, getOrder, shipmentFailureReason } from '@/lib/crm/data';
 import { getCrmSettings } from '@/lib/crm/data-settings';
 
@@ -28,11 +27,6 @@ export default async function OrderDetailPage({ params, searchParams }) {
   // (for example, a replacement, reverse pickup, or RTO). Keep booking available
   // for those orders; cancelled and unpaid orders remain ineligible.
   const canBookShipment = paid && ![order.internal_status, order.status].some(status => ['cancelled', 'canceled', 'not_paid', 'merged'].includes(String(status || '').trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_')));
-  const communicationOptions = COMMUNICATION_TYPES.filter(([type]) => {
-    if (type === 'tracking-link') return Boolean(order.tracking_url || order.awb_number);
-    if (type === 'feedback-request' || type === 'review-request') return ['delivered', 'installation_pending', 'completed', 'fulfilled_no_tracking'].includes(order.internal_status);
-    return true;
-  });
   const shipments = [...(detail.shipments || [])].sort((a, b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0));
   const latestShipment = [...shipments].filter(shipment => shipment.direction !== 'reverse').sort((a, b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0))[0] || null;
   const shippingAddress = [
@@ -56,7 +50,6 @@ export default async function OrderDetailPage({ params, searchParams }) {
   const courier = order.courier || latestShipment?.courier_code || latestShipment?.courier || '';
   const labelUrl = order.label_url || latestShipment?.label_url || (latestShipment?.id && latestShipment?.courier_code === 'delhivery' ? `/api/crm/shipments/${latestShipment.id}/label-file` : '');
   const deliveryMode = deliveryModeDetails(order.delivery_method);
-  const installationMode = installationModeDetails(order.installation_method, order.install_location);
 
   return (
     <AppShell>
@@ -97,8 +90,6 @@ export default async function OrderDetailPage({ params, searchParams }) {
         </article>
         <article className="card metric"><span>Wix delivery option</span><strong>{order.selected_shipping_title || 'Not provided'}</strong><small>{order.shipping_amount ? formatCurrency(order.shipping_amount, order.currency) : 'No shipping charge recorded'}</small></article>
         <article className="card metric"><span>Shipment</span><StatusPill value={order.shipment_status || latestShipment?.status || 'not_booked'} /><small>{formatDateTime(order.shipment_booked_at || latestShipment?.created_at) || 'Not booked'}</small></article>
-        <article className="card metric"><span>Installation</span><StatusPill value={order.installation_status} /></article>
-        <article className="card metric"><span>Feedback</span><StatusPill value={order.feedback_status} /></article>
         <article className="card metric"><span>Payment</span><StatusPill value={order.payment_status || detail.payment?.payment_status || 'not_set'} /><small>{formatCurrency(detail.payment?.paid_amount || order.order_value, order.currency)}</small></article>
       </section>
 
@@ -135,6 +126,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
               <DetailRow label="Wix status" value={<StatusPill value={order.wix_fulfillment_status || order.fulfillment_status || 'not_fulfilled'} />} />
               <DetailRow label="Fulfillment ID" value={order.wix_fulfillment_id || '-'} />
               <DetailRow label="Synced" value={formatDateTime(order.wix_fulfillment_synced_at) || '-'} />
+              <DetailRow label="Last customer message" value={formatDateTime(order.last_communication_at) || '-'} />
               <DetailRow label="Sync error" value={order.wix_fulfillment_error || '-'} danger={Boolean(order.wix_fulfillment_error)} />
             </div>
           </section>
@@ -156,7 +148,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
         <article className="panel workflowPanel deliveryWorkflow">
           <div className="panelHeader">
             <div>
-              <p className="workflowStep">1 · Kit handoff</p>
+              <p className="workflowStep">Kit handoff</p>
               <h2>Delivery / pickup</h2>
             </div>
             <div className="statusStack"><StatusPill value={order.shipment_status || latestShipment?.status || 'not_booked'} /><OrderDetailForm order={order} section="delivery" /></div>
@@ -167,52 +159,10 @@ export default async function OrderDetailPage({ params, searchParams }) {
               <p className="muted">{deliveryMode.description}</p>
             </div>
             <div className="detailList">
-              <DetailRow label="Destination" value={deliveryDestination(order.delivery_method, shippingAddress, order.install_location)} />
+              <DetailRow label="Destination" value={deliveryDestination(order.delivery_method, shippingAddress)} />
               {order.delivery_method === 'porter' ? <DetailRow label="Local delivery" value="Porter / same-day Bengaluru" /> : null}
               {order.delivery_method === 'courier' ? <DetailRow label="Courier and AWB" value={[courier, awb].filter(Boolean).join(' · ') || 'Not booked'} /> : null}
               <DetailRow label="Fulfillment" value={<StatusPill value={order.fulfillment_status || order.wix_fulfillment_status || 'not_fulfilled'} />} />
-            </div>
-          </div>
-        </article>
-
-        <article className="panel workflowPanel installationWorkflow">
-          <div className="panelHeader">
-            <div>
-              <p className="workflowStep">2 · Fitment</p>
-              <h2>Installation</h2>
-            </div>
-            <div className="statusStack"><StatusPill value={order.installation_status || 'not_contacted'} /><OrderDetailForm order={order} section="installation" /></div>
-          </div>
-          <div className="panelBody workflowBody">
-            <div className="workflowLead">
-              <strong>{installationMode.label}</strong>
-              <p className="muted">{installationMode.description}</p>
-            </div>
-            <div className="detailList">
-              <DetailRow label="Install location" value={order.install_location || installationMode.location || '-'} />
-              {order.installation_method === 'nearby_garage' ? <DetailRow label="Garage" value={[order.garage_name, order.garage_contact_person, order.garage_phone].filter(Boolean).join(' · ') || 'Garage details required'} /> : null}
-              {order.installation_method === 'nearby_garage' ? <DetailRow label="Garage address" value={[order.garage_address, order.garage_city, order.garage_state, order.garage_pincode].filter(Boolean).join(', ') || '-'} /> : null}
-            </div>
-          </div>
-        </article>
-
-        <article className="panel workflowPanel feedbackWorkflow">
-          <div className="panelHeader">
-            <div>
-              <p className="workflowStep">3 · Follow-up</p>
-              <h2>Feedback</h2>
-            </div>
-            <div className="statusStack"><StatusPill value={order.feedback_status || 'feedback_pending'} /><OrderDetailForm order={order} section="feedback" /></div>
-          </div>
-          <div className="panelBody workflowBody">
-            <div className="workflowLead">
-              <strong>{feedbackLabel(order.feedback_status)}</strong>
-              <p className="muted">Track the post-install experience separately from delivery and fitment.</p>
-            </div>
-            <div className="detailList">
-              <DetailRow label="Installation state" value={<StatusPill value={order.installation_status || 'not_contacted'} />} />
-              <DetailRow label="Last communication" value={formatDateTime(order.last_communication_at) || 'No follow-up recorded'} />
-              <DetailRow label="Issue" value={order.feedback_status === 'issue_escalated' ? 'Escalation required' : 'No escalated issue'} danger={order.feedback_status === 'issue_escalated'} />
             </div>
           </div>
         </article>
@@ -325,19 +275,6 @@ export default async function OrderDetailPage({ params, searchParams }) {
       <section className="grid twoCol">
         <div className="grid">
           <section className="panel">
-            <div className="panelHeader"><h2>Quick communications</h2></div>
-            <div className="panelBody quickActions">
-              {communicationOptions.map(([type, label]) => (
-                <form action={`/api/crm/orders/${order.id}/communication`} method="post" key={type}>
-                  <input type="hidden" name="type" value={type} />
-                  <button type="submit" className="secondary">{label}</button>
-                </form>
-              ))}
-              {!communicationOptions.length ? <span className="muted">No valid communication actions for this order yet.</span> : null}
-            </div>
-          </section>
-
-          <section className="panel">
             <div className="panelHeader"><h2>Timeline</h2></div>
             <div className="panelBody timeline">
               {detail.timeline.map(item => (
@@ -409,35 +346,11 @@ function deliveryModeDetails(value) {
   return { label, description };
 }
 
-function installationModeDetails(value, location) {
-  const modes = {
-    diy: ['Self installation', 'Customer receives the kit and installs it themselves.', location],
-    nearby_garage: ['Customer-selected garage', 'Deliver to the customer or garage for third-party fitment.', location],
-    hmt_bengaluru_store: ['HMT workshop installation', 'Customer visits an HMT Bengaluru workshop for fitment.', location || 'HMT Bengaluru workshop'],
-    unknown: ['Installation plan not selected', 'Confirm whether this is self-install, garage, or HMT workshop fitment.', location]
-  };
-  const [label, description, resolvedLocation] = modes[value] || modes.unknown;
-  return { label, description, location: resolvedLocation };
-}
-
-function deliveryDestination(method, shippingAddress, installLocation) {
+function deliveryDestination(method, shippingAddress) {
   if (method === 'install_at_hsr') return 'HMT HSR workshop';
   if (method === 'install_at_cv_raman') return 'HMT CV Raman Nagar workshop';
-  if (method === 'hand_off') return installLocation || 'HMT workshop';
+  if (method === 'hand_off') return 'HMT workshop';
   return shippingAddress.slice(2).join(', ') || 'Address required';
-}
-
-function feedbackLabel(value) {
-  const labels = {
-    feedback_pending: 'Feedback pending',
-    positive_feedback: 'Positive feedback received',
-    negative_feedback: 'Negative feedback received',
-    review_requested: 'Review requested',
-    review_received: 'Review received',
-    ugc_received: 'Customer content received',
-    issue_escalated: 'Issue escalated'
-  };
-  return labels[value] || 'Feedback not started';
 }
 
 function shipmentTypeLabel(type, direction, replacementPart = '') {

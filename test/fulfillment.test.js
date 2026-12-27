@@ -101,7 +101,7 @@ test('preserves booked timestamp when later shipment updates still have an awb',
   assert.equal(summary.shipment_waybill, 'awb-1');
 });
 
-test('moves delivered shipment summaries to installation follow-up', () => {
+test('marks orders delivered when their shipment is delivered', () => {
   const summary = buildOrderShipmentSummary(
     {
       status: 'delivered',
@@ -113,7 +113,7 @@ test('moves delivered shipment summaries to installation follow-up', () => {
   );
 
   assert.equal(summary.shipment_status, 'delivered');
-  assert.equal(summary.internal_status, 'installation_pending');
+  assert.equal(summary.internal_status, 'delivered');
 });
 
 test('does not cancel an entire order from one cancelled shipment summary', () => {

@@ -1,12 +1,10 @@
 /**
  * Detect / adapt WooCommerce REST order payloads for courier mappers
- * that historically expected Wix or Amazon shapes.
+ * that historically expected Wix shapes.
  */
 
 export function isWooCommerceRawOrder(order) {
   if (!order || typeof order !== 'object') return false;
-  // Amazon SP-API aggregate used by mapAmazonOrderToDelhivery
-  if (order.order && order.address && order.buyer) return false;
   // Native Wix order shape
   if (order.lineItems || order.shippingInfo || order.priceSummary) return false;
   return Boolean(

@@ -14,15 +14,13 @@ These options must be visible on the order detail page, saved without changing s
 6. `shipment_booked`: order shows courier/AWB/tracking actions.
 7. `pickup_pending`: order appears in pickup pending workflow.
 8. `in_transit`: order is excluded from packing and pickup-ready actions.
-9. `delivered`: order becomes eligible for installation and feedback follow-up.
-10. `installation_pending`: order appears in installation follow-up.
-11. `feedback_pending`: order appears in feedback queue when delivered/installed.
-12. `issue_reported`: order appears as an open issue.
-13. `completed`: order leaves active operational queues.
-14. `fulfilled_no_tracking`: order is treated as fulfilled outside tracked courier flow.
-15. `cancelled`: order is excluded from active operational queues.
-16. `rto`: order appears in RTO reporting.
-17. `warranty_case`: order appears in issue/warranty workflow.
+9. `delivered`: order shows as Delivered; orders still stored as `installation_pending` or `feedback_pending` also show here.
+10. `issue_reported`: order appears as an open issue.
+11. `completed`: order leaves active operational queues.
+12. `fulfilled_no_tracking`: order is treated as fulfilled outside tracked courier flow.
+13. `cancelled`: order is excluded from active operational queues.
+14. `rto`: order appears in RTO reporting.
+15. `warranty_case`: order appears in issue/warranty workflow.
 
 ### Shipment Status
 
@@ -34,37 +32,12 @@ These options must be visible on the order detail page, saved without changing s
 6. `in_transit`: order appears as in transit.
 7. `in-transit`: legacy courier spelling is accepted and displayed.
 8. `out_for_delivery`: order is not treated as delivered yet.
-9. `delivered`: installation follow-up becomes available.
+9. `delivered`: order moves to Delivered.
 10. `failed_delivery`: issue/follow-up is flagged.
 11. `rto_initiated`: RTO state is visible.
 12. `rto_delivered`: RTO closure state is visible.
 13. `lost_damaged`: issue escalation is visible.
 14. `pending-international`: international booking is queued without domestic AWB creation.
-
-### Installation Status And Method
-
-1. `not_contacted`: default after delivery.
-2. `guide_sent`: guide communication can be recorded.
-3. `video_sent`: video communication can be recorded.
-4. `customer_needs_help`: support follow-up is required.
-5. `installation_scheduled`: scheduled install date/notes can be retained.
-6. `installed_successfully`: feedback follow-up becomes due.
-7. `installation_issue`: support issue can be created.
-8. `returned_cancelled`: order leaves installation success workflow.
-9. Method `unknown`: allowed default.
-10. Method `diy`: saves without garage fields.
-11. Method `hmt_bengaluru_store`: saves store install location.
-12. Method `nearby_garage`: saves garage name, contact person, phone, email, address, city, state, and pincode.
-
-### Feedback Status
-
-1. `feedback_pending`: order appears in feedback queue when eligible.
-2. `positive_feedback`: order remains available for review request.
-3. `negative_feedback`: issue escalation remains available.
-4. `review_requested`: review ask has been sent.
-5. `review_received`: feedback workflow can close.
-6. `ugc_received`: UGC/media received state is visible.
-7. `issue_escalated`: support follow-up is required.
 
 ### Payment, Courier, And Booking Options
 
@@ -78,10 +51,9 @@ These options must be visible on the order detail page, saved without changing s
 ## Order Flow
 
 1. New Wix order is imported correctly: paid Wix order creates customer, address, order, items, timeline, and verify-order task.
-2. New Amazon order is imported correctly: Amazon order has source `amazon`, external order ID, product details, and manual correction flags when data is incomplete.
-3. Operator manually edits order details: customer, address, bike model, product variant, statuses, tags, and notes save and create `status_history`.
-4. Duplicate order is detected: same phone/email, address, product, date, or external order ID blocks manual creation and shows suspected order.
-5. Manual order is created: operator enters all required fields and order appears in New orders.
+2. Operator manually edits order details: customer, address, bike model, product variant, statuses, tags, and notes save and create `status_history`.
+3. Duplicate order is detected: same phone/email, address, product, date, or external order ID blocks manual creation and shows suspected order.
+4. Manual order is created: operator enters all required fields and order appears in New orders.
 
 ## Shipment Flow
 
@@ -103,42 +75,26 @@ These options must be visible on the order detail page, saved without changing s
 ## Tracking Flow
 
 1. Courier webhook updates shipment status: webhook creates `courier_events`, updates `shipments`, and updates order status.
-2. Delivered order automatically moves to Installation Pending: delivered webhook changes internal status.
+2. Delivered order automatically moves to Delivered: delivered webhook changes internal status.
 3. Failed delivery is flagged: status appears in dashboard and task is created.
 4. RTO order is flagged: RTO status appears in RTO filter and timeline.
-
-## Installation Flow
-
-1. Installation guide task is created after delivery: delivered order gets follow-up task.
-2. Operator marks installation completed: installer, date, bike photo, notes, and status save.
-3. Operator reports installation issue: order moves to issue reported and support task is created.
-4. Feedback task is created after installation: installed order gets Day 14 feedback task.
-5. Operator records DIY installation: installation method saves as DIY and no garage details are required.
-6. Operator records Bengaluru store installation: installation method saves as Hold My Throttle Bengaluru store and install location is retained.
-7. Operator records nearby garage installation: garage name, contact person, phone, email, address, city, state, and pincode save on the order.
 
 ## Support Flow
 
 1. Operator can open Chatwoot conversation: existing conversation ID opens external Chatwoot URL.
-2. Tracking link can be sent: communication button records last message type.
-3. Installation guide can be sent: communication button records guide intent and timestamp.
-4. Feedback request can be sent: communication button records feedback request.
 
 ## Permissions
 
 1. Packing operator cannot edit payment/order value: direct Supabase RLS denies order value updates for packing role.
 2. Support operator cannot book shipment: RLS/API guard denies shipment mutation for support role.
-3. Admin can edit all fields: admin can update orders, users, integrations, shipments, installation, feedback, and notes.
+3. Admin can edit all fields: admin can update orders, users, integrations, shipments, and notes.
 
 ## Edge Cases
 
 1. Courier API is down: shipment booking failure creates `integration_errors` and order remains manually bookable.
 2. Wix order has missing customer phone: order imports but validation blocks shipment booking until corrected.
-3. Amazon order has incomplete address: order imports with correction task.
-4. Same customer places two orders: duplicate detection allows genuinely different product/date combinations.
-5. Order is cancelled after shipment booked: order status becomes cancelled and cancellation audit is retained.
-6. Shipment is delivered but customer has not installed: installation status remains pending.
-7. Customer reports issue after installation: feedback escalates issue and creates support task/warranty case.
+3. Same customer places two orders: duplicate detection allows genuinely different product/date combinations.
+4. Order is cancelled after shipment booked: order status becomes cancelled and cancellation audit is retained.
 
 ## Booked shipments awaiting pickup
 

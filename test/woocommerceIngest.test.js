@@ -83,7 +83,7 @@ test('proxy bypass allows Woo ingest path with shared secret', () => {
     headers: new Headers({ 'x-ops-woo-secret': 'woo-secret' })
   };
   const wrongPath = {
-    nextUrl: { pathname: '/api/integrations/amazon/sync' },
+    nextUrl: { pathname: '/api/integrations/wix/sync' },
     headers: new Headers({ 'x-ops-woo-secret': 'woo-secret' })
   };
   assert.equal(isWooIngestAuthBypassAllowed(ok, env), true);

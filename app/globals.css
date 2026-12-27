@@ -546,7 +546,6 @@ td {
 .workflowGrid {
   display: grid;
   gap: 14px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .workflowPanel {
@@ -556,14 +555,6 @@ td {
 
 .deliveryWorkflow {
   border-top-color: #2563eb;
-}
-
-.installationWorkflow {
-  border-top-color: #d97706;
-}
-
-.feedbackWorkflow {
-  border-top-color: #059669;
 }
 
 .workflowPanel .panelHeader {
@@ -932,12 +923,6 @@ label span {
   text-align: center;
 }
 
-.quickActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .orderStatusControl {
   margin-top: 14px;
 }
@@ -1016,7 +1001,6 @@ label span {
   .metrics,
   .twoCol,
   .threeCol,
-  .workflowGrid,
   .orderOpsGrid,
   .filters,
   .formGrid {
