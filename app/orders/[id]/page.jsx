@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/app-shell';
 import { OrderDetailForm } from '@/components/order-detail-form';
-import { OrderContents } from '@/components/order-contents';
+import { OrderContents, OrderTotals } from '@/components/order-contents';
 import { OrderStatusControl } from '@/components/order-status-control';
 import { PackingForm } from '@/components/packing-form';
 import { ShipmentForm } from '@/components/shipment-form';
@@ -117,6 +117,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
           <section className="panel" aria-labelledby="contents-heading">
             <div className="panelHeader"><h2 id="contents-heading">Order contents</h2><OrderDetailForm order={order} section="order" /></div>
             <OrderContents order={order} items={detail.items} />
+            <div className="panelBody odTotals"><OrderTotals order={order} /></div>
             <dl className="panelBody odFacts">
               <Fact label="Bike">{order.bike_model}</Fact>
               <Fact label="Source">{order.source}</Fact>

@@ -19,7 +19,6 @@ export default async function UrgentDeliveryPage() {
     <AppShell>
       <header className="pageHeader">
         <div>
-          <p className="eyebrow">Customers</p>
           <h1>Need it sooner</h1>
           <p className="muted">Customers who asked in Chatwoot for faster delivery. Their open orders are badged and packed first. Remove the urgent-delivery label in Chatwoot once handled.</p>
         </div>

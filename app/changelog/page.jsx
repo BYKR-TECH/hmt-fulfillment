@@ -4,7 +4,7 @@ import { getChangelog } from '@/lib/changelog';
 export default async function ChangelogPage() {
   const { entries, error } = await getChangelog();
   return <AppShell>
-    <header className="pageHeader"><div><p className="eyebrow">Release history</p><h1>Changelog</h1><p className="muted">What changed in each merged pull request. Updates appear automatically after merging.</p></div></header>
+    <header className="pageHeader"><div><h1>Changelog</h1><p className="muted">What changed in each merged pull request. Updates appear automatically after merging.</p></div></header>
     {error ? <section className="panel"><div className="panelBody">{error}</div></section> : null}
     <div className="grid">
       {entries.map(entry => <section className="panel" key={entry.number}>

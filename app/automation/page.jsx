@@ -26,9 +26,8 @@ export default async function AutomationPage() {
     <AppShell>
       <header className="pageHeader">
         <div>
-          <p className="eyebrow">Automation</p>
-          <h1>Shipment automation control tower</h1>
-          <p className="muted">Local Raspberry Pi cron should call the protected run API every 15 minutes.</p>
+          <h1>Automation</h1>
+          <p className="muted">Automatic booking runs every 15 minutes from the Raspberry Pi. Check the last run and queue here.</p>
         </div>
         <div className="toolbar">
           <StatusPill value={lastRun?.status || data.state?.lastResult?.status || 'not_run'} />

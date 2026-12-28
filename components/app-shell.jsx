@@ -1,63 +1,35 @@
-import Link from 'next/link';
-import {
-  AlertTriangle,
-  ShoppingCart,
-  Boxes,
-  Clock,
-  ClipboardList,
-  Cog,
-  Gauge,
-  History,
-  LogOut,
-  PackageCheck,
-  Printer,
-  Settings,
-  Truck,
-  Users
-} from 'lucide-react';
+import { cookies } from 'next/headers';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { currentUserProfile } from '@/lib/current-user';
 import { hasPermission, permissionForPath } from '@/lib/access-control';
+import { footerNavLinks, navGroups } from './app-shared';
+import { AppHeader } from './app-header';
+import { AppSidebar } from './app-sidebar';
 import { WixAutoSync } from './wix-auto-sync';
-import { SignOutButton } from './sign-out-button';
 
-const nav = [
-  ['/', 'Dashboard', Gauge],
-  ['/abandoned-carts', 'Abandoned carts', ShoppingCart],
-  ['/print', 'Print labels', Printer],
-  ['/orders', 'Orders', ClipboardList],
-  ['/dropshipping', 'Dropshipping', Users],
-  ['/packing', 'Packing Queue', Boxes],
-  ['/urgent-delivery', 'Need it sooner', Clock],
-  ['/shipments', 'Shipment Booking', Truck],
-  ['/pickup', 'Awaiting Pickup', PackageCheck],
-  ['/automation', 'Automation', Cog],
-  ['/integration-errors', 'Integration Errors', AlertTriangle],
-  ['/changelog', 'Changelog', History],
-  ['/settings', 'Settings', Settings]
-  ,['/admin/users', 'User management', Users]
-];
+const navPaths = [...navGroups.flatMap(group => group.items), ...footerNavLinks].map(item => item.path);
 
 export async function AppShell({ children }) {
-  const profile = await currentUserProfile();
+  const [profile, jar] = await Promise.all([currentUserProfile(), cookies()]);
+  const allowedPaths = navPaths.filter(href => {
+    const needed = permissionForPath(href);
+    return needed === 'admin' ? profile?.active && profile?.role === 'admin' : hasPermission(profile, needed);
+  });
+  // Signing out must stay possible even when the account has no Ops profile.
+  const user = {
+    name: profile ? profile.full_name || '' : 'Account',
+    email: profile?.email || profile?.auth_user?.email || '',
+    role: profile?.role || '',
+    canOpenSettings: allowedPaths.includes('/settings')
+  };
   return (
-    <div className="appShell">
+    <SidebarProvider defaultOpen={jar.get('sidebar_state')?.value !== 'false'}>
       <WixAutoSync />
-      <aside className="sidebar">
-        <div className="brandBlock">
-          <strong>Hold My Throttle</strong>
-          <span>Operations CRM</span>
-        </div>
-        <nav className="navList" aria-label="CRM sections">
-          {nav.filter(([href]) => { const needed = permissionForPath(href); return needed === 'admin' ? profile?.active && profile?.role === 'admin' : hasPermission(profile, needed); }).map(([href, label, Icon]) => (
-            <Link href={href} prefetch={false} className="navItem" key={href}>
-              <Icon size={17} aria-hidden="true" />
-              <span>{label}</span>
-            </Link>
-          ))}
-        </nav>
-        <SignOutButton />
-      </aside>
-      <main className="content">{children}</main>
-    </div>
+      <AppSidebar allowedPaths={allowedPaths} />
+      <SidebarInset className="min-w-0">
+        <AppHeader user={user} />
+        <div className="flex min-w-0 flex-1 flex-col p-4 md:p-6">{children}</div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

@@ -21,12 +21,10 @@ export default async function PickupPage({ searchParams }) {
     <AppShell>
       <header className="pageHeader">
         <div>
-          <p className="eyebrow">Pickup</p>
-          <h1>Awaiting warehouse pickup</h1>
+          <h1>Awaiting pickup</h1>
           <p className="muted">
-            All carriers with an AWB that the courier has not collected yet ({awaitingCount} waiting).
-            Mark picked up records collection and fulfills Wix (or writes Woo tracking meta). Tracking
-            that reaches picked up or later auto-fulfills the same channels.
+            {`${awaitingCount} booked ${awaitingCount === 1 ? 'shipment' : 'shipments'} the courier hasn’t collected yet.`}
+            Marking one picked up fulfils the order on Wix or WooCommerce; carrier tracking does the same automatically.
           </p>
         </div>
       </header>

@@ -14,9 +14,8 @@ export default async function PackingPage({ searchParams }) {
     <AppShell>
       <header className="pageHeader">
         <div>
-          <p className="eyebrow">Packing</p>
-          <h1>Daily packing queue</h1>
-          <p className="muted">Tablet-friendly checklist flow for parts, photos, package weight, dimensions, and pickup readiness.</p>
+          <h1>Packing queue</h1>
+          <p className="muted">Paid orders waiting to be packed. Open an order to record parts, photos, weight and box size.</p>
         </div>
       </header>
       <section className="panel">

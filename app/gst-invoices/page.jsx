@@ -13,8 +13,7 @@ export default async function GstInvoicesPage({ searchParams }) {
   return <AppShell>
     <header className="pageHeader">
       <div>
-        <p className="eyebrow">GST</p>
-        <h1>Monthly invoice export</h1>
+        <h1>GST invoices</h1>
         <p className="muted">Domestic totals retain 18% GST. International orders are marked as zero-rated exports under LUT.</p>
       </div>
     </header>

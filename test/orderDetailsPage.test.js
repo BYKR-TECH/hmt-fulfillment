@@ -133,22 +133,25 @@ test('Woo ingestion persists billing_tax_id and tax metadata without interpretin
   assert.equal(extractOrderTaxDetails({ meta_data: [{ key: '_billing_vat_id', value: 'FR123456789' }] }).type, 'VAT');
 });
 
-test('Orders page renders full details for each row and honest missing-data labels', async () => {
+test('Orders list shows one concise row per order without address or tax details', async () => {
   const { api } = dataHarness([fixture(1), { ...fixture(2), customers: null, shipping_address: null, billing_address: null }]);
   const orders = (await api.listOrdersPage()).orders;
   const dataMock = { formatCurrency: (value, currency = 'INR') => `${currency} ${value}` };
-  const { OrderContents } = load('../components/order-contents.jsx', { '@/lib/crm/data': dataMock });
+  const { normalizedContents } = load('../components/order-contents.jsx', { '@/lib/crm/data': dataMock });
   const { OrderTable } = load('../components/order-table.jsx', {
     'next/link': linkMock, '@/lib/crm/data': dataMock,
-    './order-contents': { OrderContents }, './status-pill': { StatusPill: ({ value }) => React.createElement('span', null, value) },
+    './order-contents': { normalizedContents }, './status-pill': { StatusPill: ({ value }) => React.createElement('span', null, value) },
     '@/lib/crm/order-display': { orderListCustomerDetails },
     '@/lib/crm/constants': { STATUS_FILTERS: [] },
-    '@/lib/crm/urgent-delivery': { isUrgentDeliveryOrder: () => false }
+    '@/lib/crm/urgent-delivery': { isUrgentDeliveryOrder: () => false },
+    '@/components/ui/badge': { Badge: ({ children }) => React.createElement('span', null, children) },
+    '@/components/ui/table': Object.fromEntries(['Table', 'TableHeader', 'TableBody', 'TableRow', 'TableHead', 'TableCell'].map((name, i) => [name, ({ children, className, colSpan }) => React.createElement(['table', 'thead', 'tbody', 'tr', 'th', 'td'][i], { className, colSpan }, children)]))
   });
-  const html = renderToStaticMarkup(React.createElement(OrderTable, { orders, showDetails: true }));
-  for (const text of ['1 Shipping Road', 'Apartment 2', '1 Billing Road', '29ABCDE1234F1Z5', 'Tax recorded:', 'HSN:', '90328910', 'Open invoice', 'Customer name not provided', 'Shipping address not provided', 'Billing address not provided', 'GSTIN not provided', 'Kit 1', 'Kit 2', 'Delivery option', 'Fulfillment']) assert.ok(html.includes(text), `Missing ${text}`);
-  assert.equal((html.match(/class="orderDetailsRow"/g) || []).length, 2);
-  assert.doesNotMatch(html, /<th>Wix|undefined|NaN/);
+  const html = renderToStaticMarkup(React.createElement(OrderTable, { orders }));
+  for (const text of ['Customer name not provided', 'Kit 1', 'Kit 2', 'href="/orders/']) assert.ok(html.includes(text), `Missing ${text}`);
+  for (const text of ['1 Shipping Road', '1 Billing Road', 'Tax recorded', 'orderDetailsRow', 'Shipping, billing']) assert.ok(!html.includes(text), `Unexpected ${text}`);
+  assert.equal((html.match(/<tr/g) || []).length, 3);
+  assert.doesNotMatch(html, /undefined|NaN/);
 });
 
 test('page navigation preserves active filters and resets pagination when filters change', async () => {
@@ -156,7 +159,7 @@ test('page navigation preserves active filters and resets pagination when filter
     'next/link': linkMock, '@/components/app-shell': { AppShell: ({ children }) => React.createElement('main', null, children) },
     '@/components/manual-order-form': { ManualOrderForm: () => null },
     '@/components/woo-refresh-button': { WooRefreshButton: () => React.createElement('button', null, 'Refresh WooCommerce orders') },
-    '@/components/order-table': { OrderFilters: () => React.createElement('form', { action: '/orders' }), OrderTable: ({ showDetails }) => { assert.equal(showDetails, true); return null; } },
+    '@/components/order-table': { OrderFilters: () => React.createElement('form', { action: '/orders' }), OrderTable: ({ showDetails }) => { assert.equal(showDetails, undefined); return null; } },
     '@/lib/crm/data': { listOrdersPage: async options => { assert.equal(options.page, '2'); return { orders: [], total: 664, page: 2, pageSize: 50, pageCount: 14 }; } }
   }).default;
   const html = renderToStaticMarkup(await page({ searchParams: Promise.resolve({ page: '2', q: 'Kit', source: 'woocommerce', status: 'new' }) }));
@@ -169,19 +172,12 @@ test('page navigation preserves active filters and resets pagination when filter
 
 test('order and GST amounts retain paise instead of rounding fractional tax to zero', async () => {
   const { api } = dataHarness([{ ...fixture(1), tax_amount: 0.15, subtotal: 0.85, total_amount: 1 }]);
-  const orders = (await api.listOrdersPage()).orders;
+  const [order] = (await api.listOrdersPage()).orders;
   assert.equal(api.formatCurrency(0.15), '₹0.15');
-  const { OrderContents } = load('../components/order-contents.jsx', { '@/lib/crm/data': api });
-  const { OrderTable } = load('../components/order-table.jsx', {
-    'next/link': linkMock, '@/lib/crm/data': api, './order-contents': { OrderContents },
-    './status-pill': { StatusPill: ({ value }) => React.createElement('span', null, value) },
-    '@/lib/crm/order-display': { orderListCustomerDetails },
-    '@/lib/crm/constants': { STATUS_FILTERS: [] },
-    '@/lib/crm/urgent-delivery': { isUrgentDeliveryOrder: () => false }
-  });
-  const html = renderToStaticMarkup(React.createElement(OrderTable, { orders, showDetails: true }));
-  assert.match(html, /Tax recorded: <strong>₹0.15<\/strong>/);
-  assert.match(html, /Subtotal: ₹0.85/);
+  const { OrderTotals } = load('../components/order-contents.jsx', { '@/lib/crm/data': api });
+  const html = renderToStaticMarkup(React.createElement(OrderTotals, { order }));
+  assert.match(html, /<dt>Tax<\/dt><dd>₹0.15<\/dd>/);
+  assert.match(html, /<dt>Subtotal<\/dt><dd>₹0.85<\/dd>/);
 });
 
 test('dashboard loads outbound tracking in bounded order batches', async () => {

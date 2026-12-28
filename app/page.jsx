@@ -1,6 +1,12 @@
 import Link from 'next/link';
+import { AlertTriangle, MapPin, PackageCheck, RotateCcw, Search, TruckIcon } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
-import { OrderTable } from '@/components/order-table';
+import { DeliveryProgress } from '@/components/dashboard/delivery-progress';
+import { NeedsAttention } from '@/components/dashboard/needs-attention';
+import { OrdersChart } from '@/components/dashboard/orders-chart';
+import { QueueStats } from '@/components/dashboard/queue-stats';
+import { RecentOrders } from '@/components/dashboard/recent-orders';
+import { RevenueChart } from '@/components/dashboard/revenue-chart';
 import { getDashboardSummary, listOrders } from '@/lib/crm/data';
 
 export default async function DashboardPage() {
@@ -9,62 +15,49 @@ export default async function DashboardPage() {
     listOrders({ limit: 8 })
   ]);
 
-  const metrics = [
-    ['New orders', summary.newOrders],
-    ['Orders to pack', summary.ordersToPack],
-    ['Shipments to book', summary.shipmentsToBook],
-    ['Pickup pending', summary.pickupPending],
-    ['Delivered today', summary.deliveredToday],
-    ['Open issues', summary.openIssues]
+  const queues = [
+    { label: 'Orders to pack', value: summary.ordersToPack, hint: 'Paid and waiting to be packed', href: '/packing', linkLabel: 'Open packing queue' },
+    { label: 'Shipments to book', value: summary.shipmentsToBook, hint: 'Packed, no AWB yet', href: '/shipments', linkLabel: 'Book shipments' },
+    { label: 'Pickup pending', value: summary.pickupPending, hint: 'Booked, courier not collected', href: '/pickup', linkLabel: 'View pickups' },
+    { label: 'Open issues', value: summary.openIssues, hint: 'Reported issues and warranty cases', href: '/orders?status=issue_reported', linkLabel: 'Review issues', urgent: true }
+  ];
+
+  const exceptions = [
+    { label: 'Open issues', hint: 'Customer reported a problem', count: summary.openIssues, href: '/orders?status=issue_reported', icon: AlertTriangle },
+    { label: 'Failed deliveries', hint: 'Courier could not deliver', count: summary.failedPickups, href: '/shipments?tab=all&status=failed_delivery', icon: TruckIcon },
+    { label: 'Returns (RTO)', hint: 'On the way back to the warehouse', count: summary.rtoCount, href: '/orders?status=rto', icon: RotateCcw }
+  ];
+
+  const deliveries = [
+    { label: 'In transit', hint: 'Collected by the courier', value: summary.inTransit, icon: TruckIcon },
+    { label: 'Out for delivery', hint: 'Arriving at the customer', value: summary.outForDelivery, icon: MapPin },
+    { label: 'Delivered today', hint: 'Shipments marked delivered today', value: summary.deliveredToday, icon: PackageCheck }
   ];
 
   return (
     <AppShell>
       <header className="pageHeader">
         <div>
-          <p className="eyebrow">Today</p>
           <h1>Operations command center</h1>
-          <p className="muted">A working queue for fulfillment, packing, courier tracking, and support.</p>
+          <p className="muted">What needs doing today, from packing to delivery.</p>
         </div>
         <div className="toolbar">
-          <form className="filters" action="/orders" style={{ margin: 0 }}>
-            <input name="q" placeholder="Name, phone, order, AWB" />
-            <button type="submit">Search</button>
+          <form className="searchField dashboardSearch" action="/orders" role="search">
+            <Search aria-hidden="true" size={16} />
+            <input name="q" placeholder="Search name, phone, order or AWB" aria-label="Search orders" />
           </form>
-          <Link className="button secondary" href="/orders">All orders</Link>
-          <Link className="button" href="/shipments">Book shipment</Link>
+          <Link className="button" href="/shipments">Book shipments</Link>
         </div>
       </header>
 
-      <section className="grid metrics">
-        {metrics.map(([label, value]) => (
-          <article className="card metric" key={label}>
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </article>
-        ))}
-      </section>
-
-      <section className="grid twoCol" style={{ marginTop: 14 }}>
-        <article className="card metric">
-          <span>Average order to shipment</span>
-          <strong>{summary.avgOrderToShipmentHours}h</strong>
-          <small>Target under 24h</small>
-        </article>
-        <article className="card metric">
-          <span>Average shipment to delivery</span>
-          <strong>{summary.avgShipmentToDeliveryDays}d</strong>
-          <small>Courier blended average</small>
-        </article>
-      </section>
-
-      <section className="panel" style={{ marginTop: 14 }}>
-        <div className="panelHeader">
-          <h2>Recent orders</h2>
-          <Link href="/orders" className="button secondary">View all</Link>
-        </div>
-        <OrderTable orders={orders} />
-      </section>
+      <div className="grid grid-cols-2 gap-px border bg-border lg:grid-cols-4">
+        <QueueStats stats={queues} />
+        <OrdersChart data={summary.dailyOrders || []} />
+        <RevenueChart data={summary.dailyOrders || []} />
+        <RecentOrders orders={orders} />
+        <NeedsAttention items={exceptions} />
+        <DeliveryProgress items={deliveries} />
+      </div>
     </AppShell>
   );
 }
