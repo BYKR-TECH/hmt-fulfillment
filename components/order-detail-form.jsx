@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { Pencil, X } from 'lucide-react';
-import { COURIERS, DELIVERY_METHODS, ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/crm/constants';
+import { COURIERS, DELIVERY_METHODS, selectableOrderStatuses, PAYMENT_STATUSES } from '@/lib/crm/constants';
 
 export function OrderDetailForm({ order, section = 'order', label }) {
   const dialogRef = useRef(null);
@@ -114,7 +114,7 @@ function SectionFields({ section, order }) {
     <Field name="bike_model" label="Bike model" value={order.bike_model} />
     <Field name="product_variant" label="Product variant" value={order.product_variant} />
     <Field name="quantity" label="Quantity" type="number" value={order.quantity} />
-    <Select name="internal_status" label="Order status" value={order.internal_status} options={ORDER_STATUSES} />
+    <Select name="internal_status" label="Order status" value={order.internal_status} options={selectableOrderStatuses(order.internal_status)} labels={{ awaiting_packing: 'ready to book' }} />
     <Field name="assigned_operator" label="Assigned operator" value={order.assigned_operator} />
     <Field name="tags" label="Tags" value={(order.tags || []).join(', ')} />
     <label className="full"><span>Notes</span><textarea name="notes" defaultValue={order.notes} /></label>

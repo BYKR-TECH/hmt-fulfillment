@@ -25,9 +25,8 @@ export default async function OrdersPage({ searchParams }) {
     <AppShell>
       <header className="pageHeader">
         <div>
-          <p className="eyebrow">Orders</p>
-          <h1>Order workbench</h1>
-          <p className="muted">Browse every order with customer details, shipping and billing addresses, products, and GST / tax details.</p>
+          <h1>Orders</h1>
+          <p className="muted">Every order from Wix, WooCommerce and manual entry. Open an order for addresses, tax and shipping details.</p>
           <Link className="subtle" href="/gst-invoices">View monthly GST invoice export</Link>
         </div>
         <WooRefreshButton />
@@ -36,7 +35,7 @@ export default async function OrdersPage({ searchParams }) {
       <section className="panel">
         <OrderFilters query={query} status={status} source={source} />
         <OrderPagination total={total} page={page} pageSize={pageSize} pageCount={pageCount} pageHref={pageHref} position="top" />
-        <OrderTable orders={orders} showDetails />
+        <OrderTable orders={orders} />
         <OrderPagination total={total} page={page} pageSize={pageSize} pageCount={pageCount} pageHref={pageHref} position="bottom" />
       </section>
 

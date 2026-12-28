@@ -1,11 +1,12 @@
-import { Fragment } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
 import { formatCurrency } from '@/lib/crm/data';
 import { isUrgentDeliveryOrder } from '@/lib/crm/urgent-delivery';
 import { STATUS_FILTERS } from '@/lib/crm/constants';
 import { orderListCustomerDetails } from '@/lib/crm/order-display';
-import { OrderContents } from './order-contents';
+import { normalizedContents } from './order-contents';
 import { QuickBookButton } from './quick-book-button';
 import { StatusPill } from './status-pill';
 
@@ -15,9 +16,9 @@ export function OrderFilters({ query = '', status = '', source = '', action = '/
       {Object.entries(hiddenFields).map(([name, value]) => <input type="hidden" name={name} value={value} key={name} />)}
       <label>
         <span>Search</span>
-        <div style={{ position: 'relative' }}>
-          <Search size={16} style={{ left: 10, position: 'absolute', top: 11, color: '#667085' }} />
-          <input name="q" defaultValue={query} placeholder="Name, phone, order, AWB" style={{ paddingLeft: 32 }} />
+        <div className="searchField">
+          <Search size={16} aria-hidden="true" />
+          <input name="q" defaultValue={query} placeholder="Name, phone, order, AWB" />
         </div>
       </label>
       {showStatus ? (
@@ -48,151 +49,89 @@ export function OrderFilters({ query = '', status = '', source = '', action = '/
   );
 }
 
-export function OrderTable({ orders, showQuickBook = false, showDetails = false }) {
-  return (
-    <div className="tableWrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Order</th>
-            <th>Customer</th>
-            <th>Product</th>
-            <th>Delivery option</th>
-            <th>Value</th>
-            <th>Fulfillment</th>
-            <th>Status</th>
-            <th>Tracking</th>
-            <th>Operator</th>
-            {showQuickBook ? <th>Quick book</th> : null}
-          </tr>
-        </thead>
-        <tbody>
-          {orders.map(order => {
-            const customer = orderListCustomerDetails(order);
-            return (
-              <Fragment key={order.id}>
-              <tr>
-              <td>
-                <Link href={`/orders/${order.id}`}><strong>{order.order_number || order.external_order_id}</strong></Link>
-                <span className="subtle">{order.source.toUpperCase()} · {order.external_order_id}</span>
-                <span className="subtle">{order.order_date ? new Date(order.order_date).toLocaleDateString('en-IN') : ''}</span>
-                {isUrgentDeliveryOrder(order) ? <span className="pill danger" title="Customer asked in Chatwoot for faster delivery">Needs it sooner</span> : null}
-              </td>
-              <td>
-                <strong>{customer.recipientName}</strong>
-                {customer.billedTo ? <span className="subtle">Billed to {customer.billedTo}</span> : null}
-                <span className="subtle">{customer.phone}</span>
-                <span className="subtle">{order.email}</span>
-                <span className="subtle">{[order.city, order.state, order.pincode].filter(Boolean).join(', ')}</span>
-              </td>
-              <td>
-                <OrderContents order={order} compact />
-                {order.bike_model ? <span className="subtle">{order.bike_model}</span> : null}
-              </td>
-              <td>
-                <strong>{order.selected_shipping_title || 'Not provided'}</strong>
-                {order.shipping_amount ? <span className="subtle">Shipping: {formatCurrency(order.shipping_amount, order.currency)}</span> : null}
-              </td>
-              <td>
-                {formatCurrency(order.order_value, order.currency)}
-                <span className="subtle"><StatusPill value={order.payment_status} /></span>
-              </td>
-              <td>
-                <div className="statusStack">
-                  <StatusPill value={order.fulfillment_status || 'not_fulfilled'} />
-                  {order.wix_fulfillment_status ? <StatusPill value={order.wix_fulfillment_status} /> : null}
-                </div>
-                {order.wix_fulfillment_error ? <span className="subtle dangerText">{order.wix_fulfillment_error}</span> : null}
-              </td>
-              <td>
-                <div className="statusStack">
-                  <StatusPill value={order.internal_status} />
-                </div>
-              </td>
-              <td>
-                <div className="statusStack">
-                  <StatusPill value={order.shipment_status || 'not_booked'} />
-                  <span className="subtle">{order.courier ? `Courier: ${order.courier}` : 'No courier'}</span>
-                  <span className="subtle">{order.awb_number ? `AWB: ${order.awb_number}` : 'No AWB'}</span>
-                  {order.tracking_url
-                    ? <a className="subtle" href={order.tracking_url} target="_blank" rel="noreferrer">Open live tracking</a>
-                    : <span className="subtle">Tracking link unavailable</span>}
-                  <Link className="subtle" href={`/orders/${order.id}`}>Manage shipment</Link>
-                </div>
-              </td>
-              <td>
-                {order.assigned_operator || '-'}
-                <span className="subtle">{(order.tags || []).join(', ')}</span>
-              </td>
-              {showQuickBook ? <td><QuickBookButton order={order} /></td> : null}
-              </tr>
-              {showDetails ? <OrderDetailsRow order={order} colSpan={showQuickBook ? 10 : 9} /> : null}
-              </Fragment>
-            );
-          })}
-          {!orders.length && (
-            <tr>
-              <td colSpan={showQuickBook ? 10 : 9} className="empty">No matching orders.</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
+const SOURCE_LABELS = { wix: 'Wix', woocommerce: 'WooCommerce', manual: 'Manual' };
+const PAID = new Set(['PAID', 'APPROVED', 'paid', 'approved']);
+
+function orderDate(value) {
+  return value ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
 }
 
-function OrderAddress({ order, type, title }) {
-  const prefix = `${type}_`;
-  const line1 = order[`${prefix}address_line1`];
-  const line2 = order[`${prefix}address_line2`];
-  const locality = [order[`${prefix}city`], order[`${prefix}state`], order[`${prefix}pincode`]].filter(Boolean).join(', ');
-  const provided = Boolean(line1 || line2 || locality);
+export function OrderTable({ orders, showQuickBook = false }) {
+  const columns = showQuickBook ? 7 : 6;
   return (
-    <section className="orderAddress">
-      <h3>{title}</h3>
-      {provided ? <address>
-        <strong>{order[`${prefix}name`] || order.customer_name}</strong>
-        {order[`${prefix}company`] ? <span>{order[`${prefix}company`]}</span> : null}
-        {line1 ? <span>{line1}</span> : null}
-        {line2 ? <span>{line2}</span> : null}
-        {locality ? <span>{locality}</span> : null}
-        {order[`${prefix}country`] ? <span>{order[`${prefix}country`]}</span> : null}
-        {order[`${prefix}phone`] ? <span>Phone: {order[`${prefix}phone`]}</span> : null}
-      </address> : <p className="muted">{title} address not provided</p>}
-    </section>
-  );
-}
-
-function OrderDetailsRow({ order, colSpan }) {
-  const country = order.billing_country || order.shipping_country || order.country;
-  const domestic = !country || ['IN', 'IND', 'INDIA'].includes(String(country).toUpperCase());
-  const hsnCodes = [...new Set((order.items || []).map(item => item.hsn_code).filter(Boolean))];
-  const gstin = /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/i.test(order.buyer_gst || '');
-  return (
-    <tr className="orderDetailsRow">
-      <td colSpan={colSpan}>
-        <details className="orderDetailsDropdown">
-          <summary>Shipping, billing &amp; tax details</summary>
-          <div className="orderDetailsGrid">
-          <OrderAddress order={order} type="shipping" title="Shipping" />
-          <OrderAddress order={order} type="billing" title="Billing" />
-          <section className="orderTaxDetails">
-            <h3>GST / tax details</h3>
-            <p>{order.buyer_gst ? <><strong>{gstin ? 'GSTIN' : order.buyer_gst_type || 'Tax ID'}:</strong> {order.buyer_gst}</> : domestic ? 'GSTIN not provided' : 'Tax ID not provided'}</p>
-            <p>Tax recorded: <strong>{order.tax_recorded ? formatCurrency(order.tax_amount, order.currency) : 'Not provided'}</strong></p>
-            <p>HSN: {hsnCodes.length ? hsnCodes.join(', ') : 'Not provided'}</p>
-          </section>
-          <section className="orderAmounts">
-            <h3>Order amounts</h3>
-            <p>Subtotal: {formatCurrency(order.subtotal_amount, order.currency)}</p>
-            <p>Discount: {formatCurrency(order.discount_amount, order.currency)}</p>
-            <p>Shipping: {formatCurrency(order.shipping_amount, order.currency)}</p>
-            <Link href={`/api/crm/orders/${order.id}/invoice`} target="_blank">Open invoice</Link>
-            <Link href={`/orders/${order.id}`}>Edit order details</Link>
-          </section>
-          </div>
-        </details>
-      </td>
-    </tr>
+    <Table className="min-w-[860px]">
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead className="ps-6">Order</TableHead>
+          <TableHead>Customer</TableHead>
+          <TableHead>Items</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>Shipping</TableHead>
+          <TableHead className={showQuickBook ? 'text-right' : 'pe-6 text-right'}>Total</TableHead>
+          {showQuickBook ? <TableHead className="pe-6">Quick book</TableHead> : null}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {orders.map(order => {
+          const items = normalizedContents(order);
+          const [first] = items;
+          const customer = orderListCustomerDetails(order);
+          const extra = items.length - 1;
+          const location = [order.city, order.state].filter(Boolean).join(', ');
+          const tracking = [order.courier, order.awb_number].filter(Boolean).join(' · ');
+          return (
+            <TableRow key={order.id} className="align-top">
+              <TableCell className="ps-6">
+                <Link className="font-medium hover:underline" href={`/orders/${order.id}`} prefetch={false}>
+                  {order.order_number || order.external_order_id}
+                </Link>
+                <p className="text-muted-foreground text-xs">
+                  {[SOURCE_LABELS[order.source] || order.source, orderDate(order.order_date)].filter(Boolean).join(' · ')}
+                </p>
+                {isUrgentDeliveryOrder(order) ? (
+                  <Badge variant="destructive" className="mt-1" title="Customer asked in Chatwoot for faster delivery">Needs it sooner</Badge>
+                ) : null}
+              </TableCell>
+              <TableCell className="max-w-52">
+                <p className="truncate font-medium">{customer.recipientName}</p>
+                {customer.billedTo ? <p className="truncate text-muted-foreground text-xs">Billed to {customer.billedTo}</p> : null}
+                {customer.phone ? <p className="text-xs"><a className="hover:underline" href={`tel:${customer.phone.replace(/[^\d+]/g, '')}`}>{customer.phone}</a></p> : null}
+                {location ? <p className="truncate text-muted-foreground text-xs">{location}</p> : null}
+              </TableCell>
+              <TableCell className="max-w-64">
+                <p className="truncate">{first.name}</p>
+                {first.quantity > 1 || extra > 0 ? (
+                  <p className="text-muted-foreground text-xs">
+                    {[first.quantity > 1 ? `Qty ${first.quantity}` : '', extra > 0 ? `+${extra} more ${extra === 1 ? 'item' : 'items'}` : ''].filter(Boolean).join(' · ')}
+                  </p>
+                ) : null}
+              </TableCell>
+              <TableCell>
+                <StatusPill value={order.internal_status} />
+              </TableCell>
+              <TableCell className="max-w-56">
+                <StatusPill value={order.shipment_status || 'not_booked'} />
+                {tracking ? (
+                  <p className="mt-1 truncate text-muted-foreground text-xs">
+                    {order.tracking_url ? <a className="hover:underline" href={order.tracking_url} target="_blank" rel="noreferrer">{tracking}</a> : tracking}
+                  </p>
+                ) : null}
+                {order.wix_fulfillment_error ? <p className="mt-1 truncate text-destructive text-xs" title={order.wix_fulfillment_error}>{order.wix_fulfillment_error}</p> : null}
+              </TableCell>
+              <TableCell className={showQuickBook ? 'text-right' : 'pe-6 text-right'}>
+                <p className="font-medium tabular-nums">{formatCurrency(order.order_value, order.currency)}</p>
+                {PAID.has(order.payment_status) ? null : <StatusPill value={order.payment_status || 'not_paid'} />}
+              </TableCell>
+              {showQuickBook ? <TableCell className="pe-6"><QuickBookButton order={order} /></TableCell> : null}
+            </TableRow>
+          );
+        })}
+        {orders.length ? null : (
+          <TableRow className="hover:bg-transparent">
+            <TableCell colSpan={columns} className="h-32 text-center text-muted-foreground">No orders match these filters.</TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
   );
 }

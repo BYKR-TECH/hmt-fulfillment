@@ -11,7 +11,7 @@ import { canCancelShiprocket } from '@/lib/crm/shiprocket-cancellation.js';
 export function ShipmentFilters({ query = '', status = '', courier = '' }) {
   return <form className="filters" action="/shipments">
     <input type="hidden" name="tab" value="all" />
-    <label><span>Search</span><div style={{ position: 'relative' }}><Search size={16} style={{ left: 10, position: 'absolute', top: 11, color: '#667085' }} /><input name="q" defaultValue={query} placeholder="Name, phone, order, AWB" style={{ paddingLeft: 32 }} /></div></label>
+    <label><span>Search</span><div className="searchField"><Search size={16} aria-hidden="true" /><input name="q" defaultValue={query} placeholder="Name, phone, order, AWB" /></div></label>
     <label><span>Status</span><select name="status" defaultValue={status}><option value="">All statuses</option>{['shipment_booked', 'pickup_pending', 'picked_up', 'in_transit', 'out_for_delivery', 'delivered', 'rto', 'failed_delivery', 'cancelled', 'returned'].map(value => <option value={value} key={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
     <label><span>Courier</span><select name="courier" defaultValue={courier}><option value="">All couriers</option><option value="delhivery">Delhivery</option><option value="fedex">FedEx</option><option value="shiprocket">Shiprocket</option></select></label>
     <label><span>&nbsp;</span><button type="submit">Apply</button></label>

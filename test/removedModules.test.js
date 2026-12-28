@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { PERMISSION_GROUPS, ROLE_TEMPLATES } from '../lib/access-control.js';
-import { ORDER_STATUSES, STATUS_FILTERS, isValidOrderStatus } from '../lib/crm/constants.js';
+import { ORDER_STATUSES, STATUS_FILTERS, isValidOrderStatus, selectableOrderStatuses } from '../lib/crm/constants.js';
 import { orderDisplayDetails } from '../lib/crm/order-display.js';
 
 const require = createRequire(import.meta.url);
@@ -25,12 +25,12 @@ function loadData(db) {
 }
 
 test('retired pages and routes are gone and not linked from navigation', () => {
-  const nav = readFileSync(at('components/app-shell.jsx'), 'utf8');
-  for (const page of ['finance', 'installation', 'feedback']) {
+  const nav = readFileSync(at('components/app-shared.jsx'), 'utf8');
+  for (const page of ['finance', 'installation', 'feedback', 'packing']) {
     assert.equal(existsSync(at(`app/${page}/page.jsx`)), false);
-    assert.ok(!nav.includes(`'/${page}'`));
+    assert.ok(!nav.includes(`"/${page}"`));
   }
-  for (const route of ['app/api/finance', 'app/api/integrations/amazon', 'app/api/crm/orders/[id]/communication', 'src/server.js', 'public']) {
+  for (const route of ['app/api/finance', 'app/api/integrations/amazon', 'app/api/crm/orders/[id]/communication', 'app/api/crm/orders/[id]/packing', 'components/packing-form.jsx', 'src/server.js', 'public']) {
     assert.equal(existsSync(at(route)), false, `${route} should be removed`);
   }
 });
@@ -47,6 +47,12 @@ test('installation and feedback queues are no longer selectable order statuses',
     assert.ok(!STATUS_FILTERS.some(([value]) => value === status));
   }
   assert.ok(ORDER_STATUSES.includes('delivered'));
+});
+
+test('packed is only offered for orders that already have it', () => {
+  assert.ok(!selectableOrderStatuses('awaiting_packing').includes('packed'));
+  assert.ok(selectableOrderStatuses('packed').includes('packed'));
+  assert.equal(isValidOrderStatus('packed'), true);
 });
 
 function ordersDb(rows) {

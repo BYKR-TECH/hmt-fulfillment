@@ -5,8 +5,7 @@ export default function PrintPage() {
   return <AppShell>
     <header className="pageHeader">
       <div>
-        <p className="eyebrow">Label printer</p>
-        <h1>Print a PDF</h1>
+        <h1>Print labels</h1>
         <p className="muted">Upload a PDF to print it on the 10 × 15 cm label printer.</p>
       </div>
     </header>

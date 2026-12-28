@@ -6,14 +6,14 @@ These options must be visible on the order detail page, saved without changing s
 
 ### Order Status
 
-1. `new`: order appears in New orders and can be packed after payment is confirmed.
-2. `not_paid`: order is excluded from packing and shipment booking queues.
+1. `new`: order appears in New orders and can be booked after payment is confirmed.
+2. `not_paid`: order is excluded from the shipment booking queue.
 3. `details_verified`: operator can save verification completion and filter by Details verified.
-4. `awaiting_packing`: paid order appears in packing queue.
-5. `packed`: order is eligible for shipment booking.
+4. `awaiting_packing`: shown as Ready to book; paid order appears under Book shipments.
+5. `packed`: older orders only; order is eligible for shipment booking.
 6. `shipment_booked`: order shows courier/AWB/tracking actions.
 7. `pickup_pending`: order appears in pickup pending workflow.
-8. `in_transit`: order is excluded from packing and pickup-ready actions.
+8. `in_transit`: order is excluded from booking and pickup-ready actions.
 9. `delivered`: order shows as Delivered; orders still stored as `installation_pending` or `feedback_pending` also show here.
 10. `issue_reported`: order appears as an open issue.
 11. `completed`: order leaves active operational queues.
@@ -25,7 +25,7 @@ These options must be visible on the order detail page, saved without changing s
 ### Shipment Status
 
 1. `not_booked`: no AWB required; order remains bookable when paid and active.
-2. `booked`: AWB/tracking are shown and packing is no longer required.
+2. `booked`: AWB/tracking are shown.
 3. `shipment_booked`: CRM booking state is visible in order table and detail.
 4. `pickup_pending`: order appears in pickup queue.
 5. `picked_up`: order leaves pickup-pending queue.
@@ -41,8 +41,8 @@ These options must be visible on the order detail page, saved without changing s
 
 ### Payment, Courier, And Booking Options
 
-1. Payment statuses `PAID` and `APPROVED` allow packing/shipment workflows.
-2. Payment statuses `NOT_PAID`, `PENDING`, `CANCELED`, `PARTIALLY_REFUNDED`, and `FULLY_REFUNDED` keep orders out of the paid packing list unless manually overridden.
+1. Payment statuses `PAID` and `APPROVED` allow shipment workflows.
+2. Payment statuses `NOT_PAID`, `PENDING`, `CANCELED`, `PARTIALLY_REFUNDED`, and `FULLY_REFUNDED` keep orders out of the booking list unless manually overridden.
 3. Courier options present: Delhivery, FedEx, Shree Maruti, Shiprocket, DTDC, USPS, Aramex, UniUni, Wix, Manual.
 4. Delhivery direct booking services present: Express, Surface, Reverse pickup, International DLV Saver, International Deferred Express.
 5. FedEx and Shree Maruti are selectable for manual AWB storage; direct API booking must show a clear not-configured message until adapters are implemented.
@@ -64,13 +64,6 @@ These options must be visible on the order detail page, saved without changing s
 5. AWB and tracking link are stored correctly: order row and detail page show AWB/tracking.
 6. Label can be downloaded: label URL opens from order detail when present.
 7. Operator can manually enter AWB: manual AWB updates shipment/order state without courier API dependency.
-
-## Packing Flow
-
-1. Operator completes packing checklist: all required kit items can be marked packed.
-2. Packing photo can be uploaded: Supabase Storage URL is saved as attachment/packing photo.
-3. Order moves to Packed: all checklist items complete updates internal status.
-4. Order moves to Ready for Pickup: packed order can be moved into pickup queue after shipment booking.
 
 ## Tracking Flow
 

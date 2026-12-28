@@ -8,9 +8,8 @@ export default async function IntegrationErrorsPage() {
     <AppShell>
       <header className="pageHeader">
         <div>
-          <p className="eyebrow">Errors</p>
           <h1>Integration errors</h1>
-          <p className="muted">Visible failures for Wix, courier booking, courier webhooks, duplicate detection, invalid addresses, and manual overrides.</p>
+          <p className="muted">Failed syncs, courier bookings and webhooks, duplicate orders and bad addresses. Fix the cause, then retry from the order.</p>
         </div>
       </header>
       <section className="panel">

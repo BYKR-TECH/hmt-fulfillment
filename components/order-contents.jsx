@@ -1,24 +1,7 @@
 import { formatCurrency } from '@/lib/crm/data';
 
-export function OrderContents({ order, items, compact = false }) {
+export function OrderContents({ order, items }) {
   const contents = normalizedContents(order, items);
-
-  if (compact) {
-    return (
-      <div className="orderContents compact">
-        {contents.map(item => (
-          <div className="orderContentLine" key={item.id}>
-            <span className="orderContentName">{item.name}</span>
-            <span className="subtle">
-              Qty {item.quantity}
-              {item.sku ? ` · ${item.sku}` : ''}
-              {item.amount ? ` · ${formatCurrency(item.amount, order.currency)}` : ''}
-            </span>
-          </div>
-        ))}
-      </div>
-    );
-  }
 
   return (
     <div className="tableWrap">
@@ -50,7 +33,23 @@ export function OrderContents({ order, items, compact = false }) {
   );
 }
 
-function normalizedContents(order = {}, items = order.items || []) {
+/** Money breakdown under the item list; tax shows "Not provided" when the store sent none. */
+export function OrderTotals({ order }) {
+  const rows = [
+    ['Subtotal', formatCurrency(order.subtotal_amount, order.currency)],
+    Number(order.discount_amount) ? ['Discount', `−${formatCurrency(order.discount_amount, order.currency)}`] : null,
+    ['Shipping', formatCurrency(order.shipping_amount, order.currency)],
+    ['Tax', order.tax_recorded ? formatCurrency(order.tax_amount, order.currency) : 'Not provided']
+  ].filter(Boolean);
+  return (
+    <dl className="facts orderTotals">
+      {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      <div><dt>Total</dt><dd>{formatCurrency(order.order_value, order.currency)}</dd></div>
+    </dl>
+  );
+}
+
+export function normalizedContents(order = {}, items = order.items || []) {
   const sourceItems = Array.isArray(items) ? items.filter(Boolean) : [];
   if (sourceItems.length) {
     return sourceItems.map((item, index) => ({

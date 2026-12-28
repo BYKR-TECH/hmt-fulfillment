@@ -21,9 +21,11 @@ function load(file, mocks) {
 const formMocks = { 'next/navigation': { useRouter: () => ({ refresh() {} }) }, '@/lib/crm/constants': constants };
 const step = (internal_status, extra = {}, shipments = []) => nextOrderStep({ order: { internal_status, payment_status: 'PAID', ...extra }, shipments });
 
-test('next step follows the order through packing, booking, pickup and delivery', () => {
+test('next step follows the order through booking, pickup and delivery', () => {
   const booked = [{ waybill: 'A1', status: 'shipment_booked' }];
-  assert.equal(step('new').href, '#packing');
+  assert.equal(step('new').href, '#booking');
+  assert.equal(step('awaiting_packing').title, 'Book the shipment');
+  assert.equal(step('awaiting_packing', {}, booked).title, 'Waiting for courier pickup');
   assert.equal(step('packed').href, '#booking');
   assert.equal(step('shipment_booked', {}, booked).title, 'Waiting for courier pickup');
   assert.equal(step('in_transit', {}, booked).tone, 'info');
@@ -76,31 +78,12 @@ test('couriers without direct booking keep the Book button and explain the manua
   assert.match(html, /isn’t set up for direct booking/);
 });
 
-test('packing form says what saving will do and restores saved package details', () => {
-  const { PackingForm } = load('../components/packing-form.jsx', formMocks);
-  const render = checklist => renderToStaticMarkup(React.createElement(PackingForm, { order: { id: '1', internal_status: 'new', package_weight_grams: 730 }, checklist }));
-  const ticked = render([{ item_name: 'Sticker', is_packed: true }]);
-  assert.match(ticked, /name="package_weight_grams" value="730"/);
-  assert.match(ticked, /Saving marks this order as packed, even though 8 of 9 items are not ticked/);
-  assert.match(ticked, /Save and mark as packed/);
-  assert.match(render([]), /saving sets this order to awaiting packing/);
-});
-
-test('packing status rules are unchanged: any ticked item packs, none ticked does not', async () => {
-  const statuses = [];
-  const client = { from: () => ({ upsert: async () => ({}), update: patch => ({ eq: async () => { statuses.push(patch.internal_status); return { error: null }; } }) }) };
-  const { updatePacking } = load('../lib/crm/data.js', { '@/lib/supabase/server': { createServiceClient: () => client } });
-  await updatePacking('1', { 'item:Sticker': 'on' });
-  await updatePacking('1', { package_weight_grams: '500' });
-  assert.deepEqual(statuses, ['packed', 'awaiting_packing']);
-});
-
 test('the full order page renders a live-shaped order with linked note records', async () => {
   const row = {
     id: 'o1', order_number: '501', source: 'woocommerce', payment_status: 'PAID', internal_status: 'shipment_booked', total_amount: 100, currency: 'INR',
     notes: 'Leave with security', tags: ['priority'], customers: { name: 'Test Buyer', phone: '9000000000' },
     shipping_address: { address_line1: '1 Test Road', city: 'Pune', postal_code: '411001' }, order_items: [{ id: 'i1', product_name: 'Kit', quantity: 1, total_price: 100 }],
-    payment_refs: [{ payment_status: 'PAID', paid_amount: 100 }], packing_checklists: [],
+    payment_refs: [{ payment_status: 'PAID', paid_amount: 100 }],
     shipments: [{ id: 's1', courier_code: 'delhivery', waybill: 'AWB1', status: 'shipment_booked', created_at: '2026-12-01T00:00:00Z' }],
     note_rows: [{ id: 'n1', body: 'Linked note', order_id: 'o1', note_type: 'automation', actor_name: 'Sync', created_at: '2026-12-01T00:00:00Z', customer_id: null, actor_user_id: null }],
     status_history: [{ id: 'h1', field_name: 'order_update', old_value: '{"internal_status":"new"}', new_value: '{"internal_status":"packed"}', notes: 'Edited', created_at: '2026-12-01T00:00:00Z' }]
@@ -122,7 +105,6 @@ test('the full order page renders a live-shaped order with linked note records',
     '@/components/order-detail-form': load('../components/order-detail-form.jsx', formMocks),
     '@/components/order-contents': load('../components/order-contents.jsx', { '@/lib/crm/data': data }),
     '@/components/order-status-control': load('../components/order-status-control.jsx', formMocks),
-    '@/components/packing-form': load('../components/packing-form.jsx', formMocks),
     '@/components/shipment-form': load('../components/shipment-form.jsx', formMocks),
     '@/components/shipment-actions': { ShipmentActions: nothing },
     '@/components/shipping-label-upload': { ShippingLabelUpload: nothing },
@@ -137,5 +119,6 @@ test('the full order page renders a live-shaped order with linked note records',
   assert.match(html, /Leave with security/);
   assert.match(html, /Linked note/);
   assert.match(html, /internal status: new → packed/);
+  assert.doesNotMatch(html, /Items packed|#packing/);
   assert.doesNotMatch(html, /\[object Object\]/);
 });

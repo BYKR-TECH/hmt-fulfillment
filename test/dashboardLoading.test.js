@@ -52,6 +52,8 @@ test('narrow dashboard query preserves counters and latest shipment overrides', 
   assert.equal(fast.summary.pickupPending, 1);
   assert.equal(fast.summary.openIssues, 1);
   assert.equal(fast.queries.length, 2);
+  assert.equal(fast.summary.dailyOrders.length, 14);
+  assert.ok(fast.summary.dailyOrders.every(day => /^\d{4}-\d{2}-\d{2}$/.test(day.date)));
   assert.doesNotMatch(fast.queries[0].columns, /customers|raw_order|order_items|address/);
   assert.doesNotMatch(fast.queries[1].columns, /carrier_response/);
 });

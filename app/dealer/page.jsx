@@ -28,7 +28,7 @@ export default function DealerPortal() {
    const body = await response.json(); if (!response.ok) throw new Error(body.error); setMessage('Payment submitted for manual verification.'); await reload();
   } catch(e) { setMessage(e.message); } finally { setBusy(false); }
  }
- return <main style={{ maxWidth: 1000, margin: 'auto', padding: 20 }}>
+ return <main className="plainPage" style={{ maxWidth: 1000, margin: 'auto', padding: 20 }}>
   <header><p>Hold My Throttle · Dealer portal</p><p>Review access: new portal orders and payments are recorded for Ops review. Carrier booking and WooCommerce sync are not yet available from this portal.</p><h1>{data?.dealer.business_name || 'Your account'}</h1><button onClick={async () => { await createBrowserAuthClient().auth.signOut(); location.href='/login?next=/dealer'; }}>Sign out</button></header>
   <p role="status">{message}</p>
   {data && <p>{data.dealer.payment_terms === 'pay_later' ? `Pay later · ${data.dealer.credit_days} days from order placement` : 'Prepaid · payment verification required before shipping'}. All catalogue prices include GST.</p>}

@@ -12,7 +12,7 @@ Core tables:
 - `order_items`: product lines, variants, SKU, quantity, price, HSN, tax metadata.
 - `shipments`: courier booking state, AWB, package dimensions, label, carrier response.
 - `courier_events`: normalized courier webhooks/polling events.
-- `packing_checklists`: per-order checklist items.
+- `packing_checklists`: checklist history from the removed packing module; no longer read or written.
 - `notes`: internal comments and customer/support notes.
 - `status_history`: audit trail for status and field changes.
 - `attachments`: Supabase Storage object refs for labels, invoices, packing photos, bike photos.
@@ -31,7 +31,6 @@ CRM API routes:
 - `GET /api/crm/orders/:id`
 - `PATCH /api/crm/orders/:id`
 - `POST /api/crm/orders/:id/shipment`
-- `POST /api/crm/orders/:id/packing`
 
 Integration-ready routes:
 
@@ -44,8 +43,7 @@ Pages:
 
 - `/`: dashboard
 - `/orders`: all orders through stable 50-row pagination, search and source/status filters, products and payment/fulfillment/shipment details, full shipping and billing addresses, buyer GSTIN/tax ID, recorded tax and item HSN, invoice links, manual creation. Missing source fields are explicitly marked as not provided. Operator-edited fields take precedence over raw source fallbacks.
-- `/orders/[id]`: editable order, timeline, packing, shipment, Chatwoot actions
-- `/packing`: packing queue
+- `/orders/[id]`: editable order, timeline, shipment, Chatwoot actions
 - `/shipments`: shipment booking queue
 - `/pickup`: booked outbound shipments awaiting pickup; Mark picked up records collection and sends Wix fulfillment. If Wix fails, retry fulfillment under Already picked up.
 - `/integration-errors`: failed sync/webhook/API page
@@ -59,7 +57,6 @@ Components:
 - `OrderFilters`
 - `OrderDetailForm`
 - `ShipmentForm`
-- `PackingForm`
 - `ManualOrderForm`
 - `StatusPill`
 
@@ -90,7 +87,7 @@ Chatwoot:
 
 1. New orders arrive from WooCommerce/Wix/manual creation.
 2. Operator verifies customer, address, bike, product variant, payment, and duplicate risk.
-3. Packing operator completes checklist, uploads photo, enters package dimensions/weight.
+3. Order appears under Book shipments as Ready to book (stored as `awaiting_packing`).
 4. Operations books courier shipment or manually adds AWB.
 5. Pickup queue tracks ready, pending, failed pickup, and manual override cases.
 6. Courier webhooks/polling update in-transit, OFD, delivered, failed, RTO, lost/damaged.

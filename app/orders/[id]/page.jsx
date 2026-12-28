@@ -2,9 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/app-shell';
 import { OrderDetailForm } from '@/components/order-detail-form';
-import { OrderContents } from '@/components/order-contents';
+import { OrderContents, OrderTotals } from '@/components/order-contents';
 import { OrderStatusControl } from '@/components/order-status-control';
-import { PackingForm } from '@/components/packing-form';
 import { ShipmentForm } from '@/components/shipment-form';
 import { ShipmentActions } from '@/components/shipment-actions';
 import { ShippingLabelUpload } from '@/components/shipping-label-upload';
@@ -27,7 +26,6 @@ export default async function OrderDetailPage({ params, searchParams }) {
     ? `${process.env.CHATWOOT_BASE_URL || 'https://app.chatwoot.com'}/app/accounts/${process.env.CHATWOOT_ACCOUNT_ID || ''}/conversations/${order.chatwoot_conversation_id}`
     : '';
   const paid = isPaidOrder(order);
-  const canPack = paid && ['new', 'awaiting_packing', 'packed'].includes(order.internal_status);
   // A paid order may need additional shipment legs after its original fulfillment
   // (for example, a replacement, reverse pickup, or RTO). Keep booking available
   // for those orders; cancelled and unpaid orders remain ineligible.
@@ -106,7 +104,6 @@ export default async function OrderDetailPage({ params, searchParams }) {
 
       <nav className="odNav" aria-label="Order sections">
         <a href="#order">Order</a>
-        <a href="#packing">Packing</a>
         <a href="#shipping">Shipping</a>
         <a href="#history">History</a>
         <a href="#status">Change status</a>
@@ -117,6 +114,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
           <section className="panel" aria-labelledby="contents-heading">
             <div className="panelHeader"><h2 id="contents-heading">Order contents</h2><OrderDetailForm order={order} section="order" /></div>
             <OrderContents order={order} items={detail.items} />
+            <div className="panelBody odTotals"><OrderTotals order={order} /></div>
             <dl className="panelBody odFacts">
               <Fact label="Bike">{order.bike_model}</Fact>
               <Fact label="Source">{order.source}</Fact>
@@ -167,13 +165,6 @@ export default async function OrderDetailPage({ params, searchParams }) {
           </div>
         </section>
       </div>
-
-      <section className="panel" id="packing" aria-labelledby="packing-heading">
-        <div className="panelHeader"><h2 id="packing-heading">Packing</h2></div>
-        <div className="panelBody">
-          {canPack ? <PackingForm order={order} checklist={detail.packingChecklist} /> : <p className="muted odFlush">{paid ? 'Packing is closed for this order status.' : 'Packing opens once the order is paid.'}</p>}
-        </div>
-      </section>
 
       <section className="panel" id="shipping" aria-labelledby="shipping-heading">
         <div className="panelHeader"><h2 id="shipping-heading">Shipping</h2></div>

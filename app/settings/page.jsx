@@ -11,9 +11,8 @@ export default async function SettingsPage() {
     <AppShell>
       <header className="pageHeader">
         <div>
-          <p className="eyebrow">Settings</p>
-          <h1>CRM settings</h1>
-          <p className="muted">Configure operators, roles, courier accounts, pickup locations, integrations, and Chatwoot references in Supabase.</p>
+          <h1>Settings</h1>
+          <p className="muted">Connection status for Supabase and Chatwoot, plus the roles available to operators.</p>
         </div>
       </header>
       <section className="grid threeCol">
