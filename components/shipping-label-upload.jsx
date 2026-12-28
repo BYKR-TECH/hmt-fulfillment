@@ -48,7 +48,7 @@ export function ShippingLabelUpload({ orderId, shipments = [] }) {
       <button type="button" className="button secondary" onClick={() => inputRef.current?.click()} disabled={busy}>
         {busy ? 'Uploading label…' : 'Upload shipping label'}
       </button>
-      {message ? <small className="muted">{message}</small> : null}
+      <small className="muted" role="status">{message}</small>
     </span>
   );
 }

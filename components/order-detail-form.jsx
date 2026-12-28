@@ -15,16 +15,23 @@ export function OrderDetailForm({ order, section = 'order', label }) {
     setSaving(true);
     setMessage('');
     const body = Object.fromEntries(new FormData(event.currentTarget).entries());
-    const response = await fetch(`/api/crm/orders/${order.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    const data = await response.json();
-    setSaving(false);
-    if (!response.ok) {
-      setMessage(data.error || 'Save failed.');
+    let data;
+    try {
+      const response = await fetch(`/api/crm/orders/${order.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setMessage(data.error || 'Save failed.');
+        return;
+      }
+    } catch {
+      setMessage('Could not save. Check your connection and try again.');
       return;
+    } finally {
+      setSaving(false);
     }
     const warnings = [...(data.warnings || [])];
     if (data.skipped_columns?.length) warnings.push(`Missing CRM columns: ${data.skipped_columns.join(', ')}`);
@@ -38,10 +45,10 @@ export function OrderDetailForm({ order, section = 'order', label }) {
 
   return (
     <>
-      <button className="iconButton" type="button" title={`Edit ${title}`} aria-label={`Edit ${title}`} onClick={() => dialogRef.current?.showModal()}>
-        <Pencil size={16} />
+      <button className="secondary editButton" type="button" aria-label={`Edit ${title}`} onClick={() => dialogRef.current?.showModal()}>
+        <Pencil size={14} aria-hidden="true" /> Edit
       </button>
-      <dialog className="editDialog" ref={dialogRef} onClose={() => setMessage('')}>
+      <dialog className="editDialog" ref={dialogRef} aria-label={`Edit ${title}`} onClose={() => setMessage('')}>
         <div className="editDialogHeader">
           <div>
             <p className="eyebrow">Edit order</p>
@@ -58,7 +65,7 @@ export function OrderDetailForm({ order, section = 'order', label }) {
           <div className="toolbar full editDialogActions">
             <button type="button" className="secondary" onClick={() => dialogRef.current?.close()}>Cancel</button>
             <button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</button>
-            {message ? <span className="muted full">{message}</span> : null}
+            <span className="muted full" role="status">{message}</span>
           </div>
         </form>
       </dialog>
@@ -97,6 +104,7 @@ function SectionFields({ section, order }) {
     <Select name="payment_status" label="Payment status" value={order.payment_status} options={PAYMENT_STATUSES} />
   </>;
   if (section === 'delivery') return <>
+    <p className="muted full">Saving any handoff option other than “Not selected” marks an order that is still in progress as delivered.</p>
     <Select name="delivery_method" label="Kit handoff" value={order.delivery_method} options={DELIVERY_METHODS} labels={DELIVERY_METHOD_LABELS} />
     <Select name="courier" label="Courier" value={order.courier} options={['', ...COURIERS]} />
     <Field name="awb_number" label="AWB / Porter reference" value={order.awb_number} />

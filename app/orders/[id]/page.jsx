@@ -9,8 +9,13 @@ import { ShipmentForm } from '@/components/shipment-form';
 import { ShipmentActions } from '@/components/shipment-actions';
 import { ShippingLabelUpload } from '@/components/shipping-label-upload';
 import { StatusPill } from '@/components/status-pill';
+import { CopyButton } from '@/components/copy-button';
+import { Disclosure } from '@/components/disclosure';
 import { formatCurrency, getOrder, shipmentFailureReason } from '@/lib/crm/data';
 import { getCrmSettings } from '@/lib/crm/data-settings';
+import { activeOutboundShipment, historyChange, isPaidOrder, nextOrderStep, paidAmount } from '@/lib/crm/order-page';
+
+const RECENT_HISTORY = 6;
 
 export default async function OrderDetailPage({ params, searchParams }) {
   const { id } = await params;
@@ -21,7 +26,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
   const chatwootUrl = order.chatwoot_conversation_id
     ? `${process.env.CHATWOOT_BASE_URL || 'https://app.chatwoot.com'}/app/accounts/${process.env.CHATWOOT_ACCOUNT_ID || ''}/conversations/${order.chatwoot_conversation_id}`
     : '';
-  const paid = ['PAID', 'APPROVED', 'paid', 'approved'].includes(order.payment_status);
+  const paid = isPaidOrder(order);
   const canPack = paid && ['new', 'awaiting_packing', 'packed'].includes(order.internal_status);
   // A paid order may need additional shipment legs after its original fulfillment
   // (for example, a replacement, reverse pickup, or RTO). Keep booking available
@@ -29,16 +34,17 @@ export default async function OrderDetailPage({ params, searchParams }) {
   const canBookShipment = paid && ![order.internal_status, order.status].some(status => ['cancelled', 'canceled', 'not_paid', 'merged'].includes(String(status || '').trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_')));
   const shipments = [...(detail.shipments || [])].sort((a, b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0));
   const latestShipment = [...shipments].filter(shipment => shipment.direction !== 'reverse').sort((a, b) => new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0))[0] || null;
-  const shippingAddress = [
-    order.shipping_name || order.customer_name,
-    order.shipping_phone || order.phone,
+  const recipient = order.shipping_name || order.customer_name;
+  const recipientPhone = order.shipping_phone || order.phone;
+  const shippingLines = [
     order.shipping_address_line1 || order.address_line1,
     order.shipping_address_line2 || order.address_line2,
     [order.shipping_city || order.city, order.shipping_state || order.state, order.shipping_pincode || order.pincode].filter(Boolean).join(', '),
     order.shipping_country || order.country
   ].filter(Boolean);
-  const billingAddress = [
+  const billingLines = [
     order.billing_name,
+    order.billing_company,
     order.billing_phone,
     order.billing_address_line1,
     order.billing_address_line2,
@@ -49,288 +55,252 @@ export default async function OrderDetailPage({ params, searchParams }) {
   const awb = order.awb_number || '';
   const courier = order.courier || latestShipment?.courier_code || latestShipment?.courier || '';
   const labelUrl = order.label_url || latestShipment?.label_url || (latestShipment?.id && latestShipment?.courier_code === 'delhivery' ? `/api/crm/shipments/${latestShipment.id}/label-file` : '');
+  const labelError = order.label_error || latestShipment?.label_error || '';
   const deliveryMode = deliveryModeDetails(order.delivery_method);
+  const nextStep = nextOrderStep({ order, shipments });
+  const paidTotal = paidAmount(order, detail.payment);
+  const bookingOpen = order.internal_status === 'replacement_required' || !(activeOutboundShipment(shipments) || (!shipments.length && awb));
+  const awbHasShipment = shipments.some(shipment => (shipment.waybill || shipment.awb_number) === awb);
+  const history = [...(detail.timeline || [])].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+  const notice = noticeParams?.error || (noticeParams?.shipment === 'booked' ? 'Shipment booked' : noticeParams?.shipment || noticeParams?.label ? 'Label generated' : '');
 
   return (
     <AppShell>
-      <header className="pageHeader">
+      <header className="pageHeader odHeader">
         <div>
-          <p className="eyebrow">Order detail</p>
-          <h1>{order.order_number || order.external_order_id}</h1>
-          <p className="muted">{order.customer_name} · {order.bike_model} · {formatCurrency(order.order_value, order.currency)}</p>
+          <Link className="odBack" href="/orders" prefetch={false}>← All orders</Link>
+          <div className="odTitle">
+            <h1>Order {order.order_number || order.external_order_id}</h1>
+            <StatusPill value={order.internal_status} />
+          </div>
+          <p className="muted">{[order.customer_name, order.bike_model, formatCurrency(order.order_value, order.currency)].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="toolbar">
-          <Link className="button secondary" href={`/api/crm/orders/${order.id}/invoice`} target="_blank">Generate invoice</Link>
-          <Link className="button secondary" href={`/api/crm/orders/${order.id}/invoice?format=international-label`} target="_blank">10x15 invoice</Link>
-          {labelUrl ? <Link className="button secondary" href={labelUrl} target="_blank">Shipping label</Link> : null}
-          <ShippingLabelUpload orderId={order.id} shipments={shipments} />
-          {trackingUrl ? <Link className="button secondary" href={trackingUrl} target="_blank">Tracking</Link> : null}
-          {chatwootUrl ? <Link className="button" href={chatwootUrl} target="_blank">Open Chatwoot</Link> : <span className="pill neutral">Chatwoot not linked</span>}
+          {trackingUrl ? <a className="button secondary" href={trackingUrl} target="_blank" rel="noreferrer">Track</a> : null}
+          {chatwootUrl ? <a className="button secondary" href={chatwootUrl} target="_blank" rel="noreferrer">Open chat</a> : null}
+          <details className="odMenu">
+            <summary className="button secondary">Documents</summary>
+            <div className="odMenuPanel">
+              <a href={`/api/crm/orders/${order.id}/invoice`} target="_blank" rel="noreferrer">Invoice</a>
+              <a href={`/api/crm/orders/${order.id}/invoice?format=international-label`} target="_blank" rel="noreferrer">10×15 invoice</a>
+              {labelUrl ? <a href={labelUrl} target="_blank" rel="noreferrer">Shipping label</a> : null}
+              <ShippingLabelUpload orderId={order.id} shipments={shipments} />
+            </div>
+          </details>
         </div>
       </header>
 
-      {noticeParams?.shipment || noticeParams?.label || noticeParams?.error ? (
-        <section className="panel" style={{ marginTop: 14 }}>
-          <div className="panelBody">
-            <span className={noticeParams?.error ? 'pill danger' : 'pill ok'}>
-              {noticeParams?.error || (noticeParams?.shipment === 'booked' ? 'Shipment booked' : 'Label generated')}
-            </span>
-          </div>
-        </section>
-      ) : null}
+      {notice ? <p className={`odNotice ${noticeParams?.error ? 'danger' : 'ok'}`} role={noticeParams?.error ? 'alert' : 'status'}>{notice}</p> : null}
 
-      <section className="grid metrics">
-        {order.internal_status === 'replacement_required' ? <article className="card full" role="alert"><strong>Replacement shipment required</strong><p>The outbound shipment is returning to sender. The customer still needs delivery. Confirm the address, then book another outbound shipment below.</p><a href="#replacement-booking" className="button">Book another shipment</a></article> : null}
-        <article className="card metric"><span>Status</span><StatusPill value={order.internal_status} /></article>
-        <article className="card metric"><span>Fulfillment</span><StatusPill value={order.fulfillment_status || order.wix_fulfillment_status || 'not_fulfilled'} /><small>{order.wix_fulfillment_id || 'No Wix fulfillment ID'}</small></article>
-        <article className="card metric">
-          <span>Tracking</span>
-          <strong>{courier || 'No courier'}</strong>
-          <small>{awb || 'No AWB'}</small>
-        </article>
-        <article className="card metric"><span>Wix delivery option</span><strong>{order.selected_shipping_title || 'Not provided'}</strong><small>{order.shipping_amount ? formatCurrency(order.shipping_amount, order.currency) : 'No shipping charge recorded'}</small></article>
-        <article className="card metric"><span>Shipment</span><StatusPill value={order.shipment_status || latestShipment?.status || 'not_booked'} /><small>{formatDateTime(order.shipment_booked_at || latestShipment?.created_at) || 'Not booked'}</small></article>
-        <article className="card metric"><span>Payment</span><StatusPill value={order.payment_status || detail.payment?.payment_status || 'not_set'} /><small>{formatCurrency(detail.payment?.paid_amount || order.order_value, order.currency)}</small></article>
+      <section className={`odNext ${nextStep.tone}`} aria-labelledby="next-step-heading">
+        <div>
+          <p className="eyebrow">Next step</p>
+          <h2 id="next-step-heading">{nextStep.title}</h2>
+          <p>{nextStep.detail}</p>
+        </div>
+        {nextStep.href ? <a className="button" href={nextStep.href}>{nextStep.action}</a> : null}
       </section>
 
-      <OrderStatusControl order={order} />
+      {order.wix_fulfillment_error ? <p className="odNotice danger" role="alert"><strong>Wix sync error:</strong> {order.wix_fulfillment_error}</p> : null}
+      {labelError ? <p className="odNotice danger" role="alert"><strong>Label error:</strong> {labelError}</p> : null}
 
-      <section className="grid orderOpsGrid">
-        <div className="panel opsMain">
-          <div className="panelHeader">
-            <h2>Operations snapshot</h2>
-            <div className="statusStack">
-              <OrderDetailForm order={order} section="customer" />
-              <OrderDetailForm order={order} section="addresses" />
-              <OrderDetailForm order={order} section="order" />
-              {order.source ? <span className="pill neutral">{order.source}</span> : null}
-              {order.tags?.map(tag => <span className="pill neutral" key={tag}>{tag}</span>)}
-            </div>
-          </div>
-          <div className="panelBody opsSnapshot">
-            <InfoBlock title="Customer" rows={[
-              order.customer_name,
-              order.phone,
-              order.email,
-              order.buyer_gst ? `${order.buyer_gst_type || 'Tax ID'}: ${order.buyer_gst}` : ''
-            ]} />
-            <InfoBlock title="Ship to" rows={shippingAddress} />
-            <InfoBlock title="Bill to" rows={billingAddress.length ? billingAddress : ['Same as shipping or not provided']} />
-          </div>
-        </div>
+      <nav className="odNav" aria-label="Order sections">
+        <a href="#order">Order</a>
+        <a href="#packing">Packing</a>
+        <a href="#shipping">Shipping</a>
+        <a href="#history">History</a>
+        <a href="#status">Change status</a>
+      </nav>
 
-        <div className="grid opsSide">
-          <section className="panel">
-            <div className="panelHeader"><h2>Fulfillment</h2></div>
-            <div className="panelBody detailList">
-              <DetailRow label="Wix status" value={<StatusPill value={order.wix_fulfillment_status || order.fulfillment_status || 'not_fulfilled'} />} />
-              <DetailRow label="Fulfillment ID" value={order.wix_fulfillment_id || '-'} />
-              <DetailRow label="Synced" value={formatDateTime(order.wix_fulfillment_synced_at) || '-'} />
-              <DetailRow label="Last customer message" value={formatDateTime(order.last_communication_at) || '-'} />
-              <DetailRow label="Sync error" value={order.wix_fulfillment_error || '-'} danger={Boolean(order.wix_fulfillment_error)} />
-            </div>
+      <div className="odColumns" id="order">
+        <div>
+          <section className="panel" aria-labelledby="contents-heading">
+            <div className="panelHeader"><h2 id="contents-heading">Order contents</h2><OrderDetailForm order={order} section="order" /></div>
+            <OrderContents order={order} items={detail.items} />
+            <dl className="panelBody odFacts">
+              <Fact label="Bike">{order.bike_model}</Fact>
+              <Fact label="Source">{order.source}</Fact>
+              <Fact label="Assigned to">{order.assigned_operator}</Fact>
+              <Fact label="Tags">{order.tags?.join(', ')}</Fact>
+              {order.notes ? <Fact label="Order note" wide>{order.notes}</Fact> : null}
+            </dl>
           </section>
 
-          <section className="panel">
-            <div className="panelHeader"><h2>Payment</h2><OrderDetailForm order={order} section="payment" /></div>
-            <div className="panelBody detailList">
-              <DetailRow label="Status" value={<StatusPill value={detail.payment?.payment_status || order.payment_status || 'not_set'} />} />
-              <DetailRow label="Method" value={detail.payment?.payment_method || '-'} />
-              <DetailRow label="Paid" value={formatCurrency(detail.payment?.paid_amount || order.order_value, detail.payment?.currency || order.currency)} />
-              <DetailRow label="Refunded" value={detail.payment ? formatCurrency(detail.payment.refunded_amount, detail.payment.currency || order.currency) : '-'} />
-              <DetailRow label="Transaction" value={detail.payment?.transaction_ref || '-'} />
-            </div>
+          <section className="panel" id="payment" aria-labelledby="payment-heading">
+            <div className="panelHeader"><h2 id="payment-heading">Payment</h2><OrderDetailForm order={order} section="payment" /></div>
+            <dl className="panelBody odFacts">
+              <Fact label="Status"><StatusPill value={detail.payment?.payment_status || order.payment_status || 'not_set'} /></Fact>
+              <Fact label="Order value">{formatCurrency(order.order_value, order.currency)}</Fact>
+              <Fact label="Paid">{paidTotal === null ? 'Not recorded' : formatCurrency(paidTotal, detail.payment?.currency || order.currency)}</Fact>
+              {Number(detail.payment?.refunded_amount) > 0 ? <Fact label="Refunded">{formatCurrency(detail.payment.refunded_amount, detail.payment.currency || order.currency)}</Fact> : null}
+              <Fact label="Method">{detail.payment?.payment_method}</Fact>
+              <Fact label="Transaction">{detail.payment?.transaction_ref}</Fact>
+            </dl>
           </section>
         </div>
-      </section>
 
-      <section className="workflowGrid">
-        <article className="panel workflowPanel deliveryWorkflow">
-          <div className="panelHeader">
-            <div>
-              <p className="workflowStep">Kit handoff</p>
-              <h2>Delivery / pickup</h2>
-            </div>
-            <div className="statusStack"><StatusPill value={order.shipment_status || latestShipment?.status || 'not_booked'} /><OrderDetailForm order={order} section="delivery" /></div>
-          </div>
-          <div className="panelBody workflowBody">
-            <div className="workflowLead">
-              <strong>{deliveryMode.label}</strong>
+        <section className="panel" aria-labelledby="customer-heading">
+          <div className="panelHeader"><h2 id="customer-heading">Customer and delivery</h2></div>
+          <div className="panelBody odStack">
+            <Block title="Contact" edit={<OrderDetailForm order={order} section="customer" />}>
+              <p><strong>{order.customer_name || 'No name'}</strong></p>
+              {order.phone ? <p className="odCopyRow"><a href={telHref(order.phone)}>{order.phone}</a><CopyButton value={order.phone} label="phone number" /></p> : <p className="muted">No phone number</p>}
+              {order.email ? <p className="odCopyRow"><a href={`mailto:${order.email}`}>{order.email}</a><CopyButton value={order.email} label="email" /></p> : null}
+              {order.buyer_gst ? <p>{order.buyer_gst_type || 'Tax ID'}: {order.buyer_gst}</p> : null}
+              {order.last_communication_at ? <p className="muted">Last message {formatDateTime(order.last_communication_at)}</p> : null}
+            </Block>
+            <Block title="Ship to" edit={<OrderDetailForm order={order} section="addresses" />}>
+              {shippingLines.length ? (
+                <div className="odCopyRow">
+                  <address>{[recipient, recipientPhone, ...shippingLines].filter(Boolean).map((line, index) => <span key={index}>{line}</span>)}</address>
+                  <CopyButton value={[recipient, recipientPhone, ...shippingLines].filter(Boolean).join('\n')} label="shipping address" />
+                </div>
+              ) : <p className="dangerText">Address required</p>}
+            </Block>
+            <Block title="Bill to">
+              {order.billing_address_line1 ? <address>{billingLines.map((line, index) => <span key={index}>{line}</span>)}</address> : <p className="muted">Same as shipping or not provided</p>}
+            </Block>
+            <Block title="Kit handoff" edit={<OrderDetailForm order={order} section="delivery" />}>
+              <p><strong>{deliveryMode.label}</strong></p>
               <p className="muted">{deliveryMode.description}</p>
-            </div>
-            <div className="detailList">
-              <DetailRow label="Destination" value={deliveryDestination(order.delivery_method, shippingAddress)} />
-              {order.delivery_method === 'porter' ? <DetailRow label="Local delivery" value="Porter / same-day Bengaluru" /> : null}
-              {order.delivery_method === 'courier' ? <DetailRow label="Courier and AWB" value={[courier, awb].filter(Boolean).join(' · ') || 'Not booked'} /> : null}
-              <DetailRow label="Fulfillment" value={<StatusPill value={order.fulfillment_status || order.wix_fulfillment_status || 'not_fulfilled'} />} />
-            </div>
-          </div>
-        </article>
-      </section>
-
-      <section className="panel shippingWorkspace">
-          <div className="panelHeader">
-            <div>
-              <p className="workflowStep">Shipping workspace</p>
-              <h2>Shipments, booking and tracking</h2>
-            </div>
-            <div className="statusStack">
-              <span className="pill info">Automatic tracking</span>
-              <StatusPill value={order.shipment_status || latestShipment?.status || 'not_booked'} />
-            </div>
-          </div>
-          <div className="panelBody">
-            <div className="shippingOverview">
-              <DetailRow label="Courier" value={courier || '-'} />
-              <DetailRow label="Wix delivery option" value={order.selected_shipping_title || '-'} />
-              <DetailRow label="AWB" value={awb || '-'} />
-              <DetailRow label="Current status" value={<StatusPill value={order.shipment_status || latestShipment?.status || 'not_booked'} />} />
-              <DetailRow label="Tracking link" value={trackingUrl ? <Link href={trackingUrl} target="_blank">Open tracking</Link> : '-'} />
-              <DetailRow label="Label" value={labelUrl ? <Link href={labelUrl} target="_blank">Open label</Link> : order.label_error || latestShipment?.label_error || '-'} danger={Boolean(order.label_error || latestShipment?.label_error)} />
-              <DetailRow label="Wix fulfillment" value={order.wix_fulfillment_id || 'Not available'} />
-            </div>
-            <div className="shippingWorkspaceGrid">
-              <div className="shipmentHistory">
-                <h3>All shipment legs</h3>
-            {shipments.length ? (
-              <div className="tableWrap compactTable">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Updated</th>
-                      <th>Purpose</th>
-                      <th>Courier</th>
-                      <th>AWB</th>
-                      <th>Status</th>
-                      <th>Service</th>
-                      <th>Reason</th>
-                      <th>Label</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shipments.map(shipment => (
-                      <tr key={shipment.id || `${shipment.waybill}-${shipment.created_at}`}>
-                        <td>{formatDateTime(shipment.updated_at || shipment.created_at) || '-'}</td>
-                        <td><span className="pill neutral">{shipmentTypeLabel(shipment.shipment_type, shipment.direction, shipment.carrier_response?.replacement_part)}</span></td>
-                        <td>{shipment.courier_code || shipment.courier || '-'}</td>
-                        <td>{shipment.waybill || shipment.awb_number || '-'}</td>
-                        <td><StatusPill value={shipment.status || 'not_set'} /></td>
-                        <td>{shipment.service_code || shipment.service_mode || '-'}</td>
-                        <td className={shipmentFailureReason(shipment) ? 'dangerText' : ''}>{shipmentFailureReason(shipment) || '-'}</td>
-                        <td>{shipment.label_url ? <Link href={shipment.label_url} target="_blank">Open</Link> : shipment.label_error || '-'}</td>
-                        <td><ShipmentActions orderId={order.id} shipment={shipment} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : <p className="muted">No shipment records yet.</p>}
-              </div>
-              <div className="shipmentBooking">
-                <h3>Book another shipment</h3>
-                {canBookShipment ? <ShipmentForm order={order} shipments={shipments} packageDefaults={crmSettings.shipment_defaults.domestic} pickupLocation={crmSettings.pickup_defaults.pickupLocation} /> : <p className="muted">Shipment booking is not available for this order status.</p>}
-              </div>
-            </div>
-          </div>
-      </section>
-
-      <section className="grid twoCol">
-        <div className="grid">
-          <section className="panel">
-            <div className="panelHeader"><h2>Notes</h2></div>
-            <div className="panelBody detailList">
-              {detail.notes?.length ? detail.notes.map(note => (
-                <div className="detailRow" key={note.id}>
-                  <strong>{note.actor_name || 'Operator'}</strong>
-                  <small>{formatDateTime(note.created_at)}</small>
-                  <p className="muted">{note.body || note.note || note.notes}</p>
-                </div>
-              )) : <p className="muted">{order.notes || 'No notes recorded.'}</p>}
-            </div>
-          </section>
-        </div>
-        <section className="panel">
-          <div className="panelHeader"><h2>Shipment timeline</h2></div>
-          <div className="panelBody timeline">
-            {detail.timeline.filter(item => String(item.event_type || '').includes('ship')).map(item => (
-              <div className="timelineItem" key={item.id}>
-                <strong>{String(item.event_type).replaceAll('_', ' ')}</strong>
-                <small>{formatDateTime(item.created_at)} · {item.actor_name || 'System'}</small>
-                <p className="muted">{item.notes || 'Shipment updated.'}</p>
-              </div>
-            ))}
-            {!detail.timeline.some(item => String(item.event_type || '').includes('ship')) ? <p className="muted">Shipment activity will appear here automatically.</p> : null}
+            </Block>
           </div>
         </section>
-      </section>
+      </div>
 
-      <section className="panel">
-        <div className="panelHeader"><h2>Order contents</h2></div>
+      <section className="panel" id="packing" aria-labelledby="packing-heading">
+        <div className="panelHeader"><h2 id="packing-heading">Packing</h2></div>
         <div className="panelBody">
-          <OrderContents order={order} items={detail.items} />
+          {canPack ? <PackingForm order={order} checklist={detail.packingChecklist} /> : <p className="muted odFlush">{paid ? 'Packing is closed for this order status.' : 'Packing opens once the order is paid.'}</p>}
         </div>
       </section>
 
-      <section className="grid twoCol">
-        <div className="grid">
-          <section className="panel">
-            <div className="panelHeader"><h2>Timeline</h2></div>
-            <div className="panelBody timeline">
-              {detail.timeline.map(item => (
-                <div className="timelineItem" key={item.id}>
-                  <strong>{String(item.event_type).replaceAll('_', ' ')}</strong>
-                  <small>{item.created_at ? new Date(item.created_at).toLocaleString('en-IN') : ''} · {item.actor_name || 'System'}</small>
-                  <p className="muted">{item.old_value ? `${item.old_value} -> ${item.new_value}. ` : ''}{item.notes}</p>
-                </div>
-              ))}
-            </div>
-          </section>
+      <section className="panel" id="shipping" aria-labelledby="shipping-heading">
+        <div className="panelHeader"><h2 id="shipping-heading">Shipping</h2></div>
+        <div className="panelBody odStack">
+          <dl className="odFacts">
+            <Fact label="Customer chose">{[order.selected_shipping_title, order.shipping_amount ? formatCurrency(order.shipping_amount, order.currency) : ''].filter(Boolean).join(' · ')}</Fact>
+            <Fact label="Store fulfillment"><StatusPill value={order.wix_fulfillment_status || order.fulfillment_status || 'not_fulfilled'} /></Fact>
+            {order.wix_fulfillment_id ? <Fact label="Wix fulfillment ID">{order.wix_fulfillment_id}</Fact> : null}
+            {order.wix_fulfillment_synced_at ? <Fact label="Last synced">{formatDateTime(order.wix_fulfillment_synced_at)}</Fact> : null}
+            {awb && !awbHasShipment ? <Fact label="Courier and AWB"><span className="odCopyRow">{[courier, awb].filter(Boolean).join(' · ')}<CopyButton value={awb} label="AWB" /></span></Fact> : null}
+          </dl>
+
+          {shipments.length ? (
+            <ul className="odShipments" aria-label="Shipments">
+              {shipments.map(shipment => <ShipmentCard key={shipment.id || `${shipment.waybill}-${shipment.created_at}`} order={order} shipment={shipment} />)}
+            </ul>
+          ) : awb ? null : <p className="muted odFlush">No shipments yet.</p>}
+
+          {canBookShipment ? (
+            <Disclosure id="booking" title={shipments.length || awb ? 'Book another shipment' : 'Book a shipment'} defaultOpen={bookingOpen}>
+              <ShipmentForm order={order} shipments={shipments} packageDefaults={crmSettings.shipment_defaults.domestic} pickupLocation={crmSettings.pickup_defaults.pickupLocation} />
+            </Disclosure>
+          ) : <p className="muted odFlush" id="booking">Shipment booking is not available for this order status.</p>}
         </div>
       </section>
 
-      <section className="grid twoCol">
-        <div className="panel">
-          <div className="panelHeader"><h2>Packing checklist</h2></div>
-          <div className="panelBody">
-            {canPack ? <PackingForm order={order} checklist={detail.packingChecklist} /> : <p className="muted">Packing is not available for this order status.</p>}
+      <div className="odColumns">
+        <section className="panel" id="history" aria-labelledby="history-heading">
+          <div className="panelHeader"><h2 id="history-heading">History</h2></div>
+          <div className="panelBody odStack">
+            {history.length ? <HistoryList items={history.slice(0, RECENT_HISTORY)} /> : <p className="muted odFlush">Activity will appear here automatically.</p>}
+            {history.length > RECENT_HISTORY ? <Disclosure title={`Show ${history.length - RECENT_HISTORY} older updates`}><HistoryList items={history.slice(RECENT_HISTORY)} /></Disclosure> : null}
           </div>
+        </section>
+        <div className="odSide" id="status">
+          <OrderStatusControl order={order} />
+          {detail.notes?.length ? (
+            <section className="panel" aria-labelledby="notes-heading">
+              <div className="panelHeader"><h2 id="notes-heading">Notes</h2></div>
+              <div className="panelBody detailList">
+                {detail.notes.map(note => (
+                  <div className="detailRow" key={note.id}>
+                    <strong>{note.actor_name || 'Operator'}</strong>
+                    <small>{formatDateTime(note.created_at)}</small>
+                    <p>{note.body || note.note || note.notes}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
-      </section>
+      </div>
     </AppShell>
   );
 }
 
-function InfoBlock({ title, rows }) {
-  const visibleRows = rows.filter(Boolean);
+function ShipmentCard({ order, shipment }) {
+  const awb = shipment.waybill || shipment.awb_number || '';
+  const trackingUrl = shipment.tracking_url || (awb && awb === order.awb_number ? order.tracking_url : '');
+  const labelUrl = shipment.label_url || (shipment.id && awb && shipment.courier_code === 'delhivery' && !shipment.label_error ? `/api/crm/shipments/${shipment.id}/label-file` : '');
+  const failure = shipmentFailureReason(shipment);
   return (
-    <section className="infoBlock">
-      <h3>{title}</h3>
-      {visibleRows.map((row, index) => <p key={`${title}-${index}`}>{row}</p>)}
+    <li className="odShipment">
+      <div className="odShipmentHead">
+        <h3>{shipmentTypeLabel(shipment.shipment_type, shipment.direction, shipment.carrier_response?.replacement_part)}</h3>
+        <StatusPill value={shipment.status || 'not_set'} />
+        <small className="muted">Updated {formatDateTime(shipment.updated_at || shipment.created_at) || 'not recorded'}</small>
+      </div>
+      <dl className="odFacts">
+        <Fact label="Courier">{[shipment.courier_code || shipment.courier, shipment.service_code || shipment.service_mode].filter(Boolean).join(' · ').replaceAll('_', ' ')}</Fact>
+        <Fact label="AWB">{awb ? <span className="odCopyRow">{awb}<CopyButton value={awb} label={`AWB ${awb}`} /></span> : ''}</Fact>
+        <Fact label="Tracking">{trackingUrl ? <a href={trackingUrl} target="_blank" rel="noreferrer">Open tracking</a> : ''}</Fact>
+        <Fact label="Label">{labelUrl ? <a href={labelUrl} target="_blank" rel="noreferrer">Open label</a> : shipment.label_error}</Fact>
+      </dl>
+      {failure ? <p className="dangerText">{failure}</p> : null}
+      <ShipmentActions orderId={order.id} shipment={shipment} />
+    </li>
+  );
+}
+
+function HistoryList({ items }) {
+  return (
+    <ol className="timeline odHistory">
+      {items.map(item => {
+        const change = historyChange(item.old_value, item.new_value);
+        return (
+          <li className="timelineItem" key={item.id}>
+            <strong>{sentence(item.event_type)}</strong>
+            <small>{[formatDateTime(item.created_at), item.actor_name || 'System'].filter(Boolean).join(' · ')}</small>
+            {change ? <p>{change}</p> : null}
+            {item.notes ? <p className="muted">{item.notes}</p> : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Block({ title, edit, children }) {
+  return (
+    <section className="odBlock">
+      <div className="odBlockHead"><h3>{title}</h3>{edit}</div>
+      {children}
     </section>
   );
 }
 
-function DetailRow({ label, value, danger = false }) {
-  return (
-    <div className="detailRow">
-      <span>{label}</span>
-      <strong className={danger ? 'dangerText' : ''}>{value}</strong>
-    </div>
-  );
+function Fact({ label, wide = false, children }) {
+  return <div className={wide ? 'wide' : undefined}><dt>{label}</dt><dd>{children || <span className="muted">Not set</span>}</dd></div>;
+}
+
+function telHref(phone) {
+  return `tel:${String(phone).replace(/[^\d+]/g, '')}`;
+}
+
+function sentence(value) {
+  const text = String(value || 'Update').replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function formatDateTime(value) {
   if (!value) return '';
   return new Date(value).toLocaleString('en-IN', {
     dateStyle: 'medium',
-    timeStyle: 'short'
+    timeStyle: 'short',
+    timeZone: 'Asia/Kolkata'
   });
-}
-
-function formatDate(value) {
-  if (!value) return '';
-  return new Date(value).toLocaleDateString('en-IN', { dateStyle: 'medium' });
 }
 
 function deliveryModeDetails(value) {
@@ -344,13 +314,6 @@ function deliveryModeDetails(value) {
   };
   const [label, description] = modes[value] || modes.unknown;
   return { label, description };
-}
-
-function deliveryDestination(method, shippingAddress) {
-  if (method === 'install_at_hsr') return 'HMT HSR workshop';
-  if (method === 'install_at_cv_raman') return 'HMT CV Raman Nagar workshop';
-  if (method === 'hand_off') return 'HMT workshop';
-  return shippingAddress.slice(2).join(', ') || 'Address required';
 }
 
 function shipmentTypeLabel(type, direction, replacementPart = '') {
