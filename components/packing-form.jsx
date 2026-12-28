@@ -9,8 +9,8 @@ export function PackingForm({ order, checklist = [] }) {
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [packed, setPacked] = useState(() => new Set(checklist.filter(item => item.is_packed).map(item => item.item_name)));
-  const alreadyPacked = order.internal_status === 'packed';
+  const [saved, setSaved] = useState(() => new Set(checklist.filter(item => item.is_packed).map(item => item.item_name)));
+  const [packed, setPacked] = useState(saved);
 
   function toggle(item, checked) {
     setPacked(current => {
@@ -22,16 +22,7 @@ export function PackingForm({ order, checklist = [] }) {
 
   async function submit(event) {
     event.preventDefault();
-    const markPacked = event.nativeEvent.submitter?.value === 'mark_packed';
-    const missing = PACKING_ITEMS.filter(item => !packed.has(item));
-    if (markPacked && missing.length && !window.confirm(`Not ticked: ${missing.join(', ')}. Mark this order as packed anyway?`)) return;
-
     const body = Object.fromEntries(new FormData(event.currentTarget).entries());
-    // Browsers omit unticked checkboxes. Send every item so one tick is not
-    // mistaken for a complete checklist, and so unticking is saved.
-    for (const item of PACKING_ITEMS) body[`item:${item}`] = packed.has(item) ? 'on' : 'off';
-    if (markPacked || alreadyPacked) body.mark_packed = 'true';
-
     setBusy(true);
     setMessage('');
     setFailed(false);
@@ -43,7 +34,8 @@ export function PackingForm({ order, checklist = [] }) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Packing update failed.');
-      setMessage(data.demo ? 'Checklist validated in demo mode.' : body.mark_packed || !missing.length ? 'Saved. Order is packed.' : 'Packing progress saved.');
+      setSaved(current => new Set([...current, ...packed]));
+      setMessage(data.demo ? 'Checklist validated in demo mode.' : packed.size ? 'Saved. Order marked as packed.' : 'Saved. Order is awaiting packing.');
       router.refresh();
     } catch (error) {
       setFailed(true);
@@ -91,9 +83,14 @@ export function PackingForm({ order, checklist = [] }) {
           </label>
         </div>
       </details>
+      <p className="muted odFlush" id="packing-effect">
+        {packed.size
+          ? `Saving marks this order as packed${packed.size < PACKING_ITEMS.length ? `, even though ${PACKING_ITEMS.length - packed.size} of ${PACKING_ITEMS.length} items are not ticked` : ''}.`
+          : 'Nothing is ticked, so saving sets this order to awaiting packing.'}
+        {[...saved].some(item => !packed.has(item)) ? ' Items saved earlier stay recorded as packed even if you untick them here.' : ''}
+      </p>
       <div className="toolbar">
-        <button type="submit" value="save_progress" className={alreadyPacked ? '' : 'secondary'} disabled={busy}>{busy ? 'Saving…' : alreadyPacked ? 'Save packing details' : 'Save progress'}</button>
-        {alreadyPacked ? null : <button type="submit" value="mark_packed" disabled={busy}>Mark as packed</button>}
+        <button type="submit" disabled={busy} aria-describedby="packing-effect">{busy ? 'Saving…' : packed.size ? 'Save and mark as packed' : 'Save packing details'}</button>
         <span role="status" className={failed ? 'dangerText' : 'muted'}>{message}</span>
       </div>
     </form>

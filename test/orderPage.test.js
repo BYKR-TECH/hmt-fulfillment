@@ -54,38 +54,45 @@ test('history shows changed fields rather than raw audit JSON', () => {
   assert.equal(historyChange('', '{broken'), '');
 });
 
-test('Enter cannot book: the first submit button in the booking form is disabled', () => {
-  const { ShipmentForm } = load('../components/shipment-form.jsx', formMocks);
-  const html = renderToStaticMarkup(React.createElement(ShipmentForm, { order: { id: '1', courier: 'delhivery' } }));
-  assert.match(html.match(/<button[^>]*type="submit"[^>]*>/)[0], /disabled/);
-  assert.match(html, /value="book_courier"/);
+const renderShipment = props => renderToStaticMarkup(React.createElement(load('../components/shipment-form.jsx', formMocks).ShipmentForm, props));
+
+test('Enter in the booking form still books rather than saving a manual AWB', () => {
+  const first = renderShipment({ order: { id: '1', courier: 'delhivery' } }).match(/<button[^>]*type="submit"[^>]*>/)[0];
+  assert.match(first, /value="book_courier"/);
+  assert.doesNotMatch(first, /disabled/);
+  assert.match(renderShipment({ order: { id: '1', courier: 'shiprocket' } }).match(/<button[^>]*type="submit"[^>]*>/)[0], /disabled/);
 });
 
-test('a replacement booking is preselected and does not reuse the returning AWB', () => {
-  const { ShipmentForm } = load('../components/shipment-form.jsx', formMocks);
-  const html = renderToStaticMarkup(React.createElement(ShipmentForm, { order: { id: '1', courier: 'delhivery', internal_status: 'replacement_required', awb_number: 'OLD123' }, shipments: [{ id: 's' }] }));
-  assert.match(html, /<option value="replacement" selected="">/);
-  assert.match(html, /Book replacement/);
-  assert.doesNotMatch(html, /OLD123/);
+test('a replacement order keeps the original defaults and tells the operator what to change', () => {
+  const html = renderShipment({ order: { id: '1', courier: 'delhivery', internal_status: 'replacement_required', awb_number: 'OLD123' }, shipments: [{ id: 's' }] });
+  assert.match(html, /<option value="original" selected="">/);
+  assert.match(html, /value="OLD123"/);
+  assert.match(html, /This order needs a replacement/);
 });
 
-test('packing form restores saved package details and offers a working packed action', () => {
+test('couriers without direct booking keep the Book button and explain the manual route', () => {
+  const html = renderShipment({ order: { id: '1', courier: 'shree_maruti' } });
+  assert.match(html, /Book shipment/);
+  assert.match(html, /isn’t set up for direct booking/);
+});
+
+test('packing form says what saving will do and restores saved package details', () => {
   const { PackingForm } = load('../components/packing-form.jsx', formMocks);
-  const html = renderToStaticMarkup(React.createElement(PackingForm, { order: { id: '1', internal_status: 'new', package_weight_grams: 730 }, checklist: [{ item_name: 'Sticker', is_packed: true }] }));
-  assert.match(html, /name="package_weight_grams" value="730"/);
-  assert.match(html, /1 of 9|1<!-- --> of <!-- -->9/);
-  assert.match(html, /value="mark_packed"/);
-  assert.doesNotMatch(html, /Ready for pickup/);
+  const render = checklist => renderToStaticMarkup(React.createElement(PackingForm, { order: { id: '1', internal_status: 'new', package_weight_grams: 730 }, checklist }));
+  const ticked = render([{ item_name: 'Sticker', is_packed: true }]);
+  assert.match(ticked, /name="package_weight_grams" value="730"/);
+  assert.match(ticked, /Saving marks this order as packed, even though 8 of 9 items are not ticked/);
+  assert.match(ticked, /Save and mark as packed/);
+  assert.match(render([]), /saving sets this order to awaiting packing/);
 });
 
-test('packing marks an order packed only when complete or explicitly confirmed', async () => {
-  const patches = [];
-  const client = { from: table => ({ upsert: async () => ({}), update: patch => ({ eq: async () => { patches.push([table, patch.internal_status]); return { error: null }; } }) }) };
+test('packing status rules are unchanged: any ticked item packs, none ticked does not', async () => {
+  const statuses = [];
+  const client = { from: () => ({ upsert: async () => ({}), update: patch => ({ eq: async () => { statuses.push(patch.internal_status); return { error: null }; } }) }) };
   const { updatePacking } = load('../lib/crm/data.js', { '@/lib/supabase/server': { createServiceClient: () => client } });
-  await updatePacking('1', { 'item:Sticker': 'on', 'item:Zip ties': 'off' });
-  await updatePacking('1', { 'item:Sticker': 'on', 'item:Zip ties': 'on' });
-  await updatePacking('1', { 'item:Sticker': 'on', 'item:Zip ties': 'off', mark_packed: 'true' });
-  assert.deepEqual(patches.map(([, status]) => status), ['awaiting_packing', 'packed', 'packed']);
+  await updatePacking('1', { 'item:Sticker': 'on' });
+  await updatePacking('1', { package_weight_grams: '500' });
+  assert.deepEqual(statuses, ['packed', 'awaiting_packing']);
 });
 
 test('the full order page renders a live-shaped order with linked note records', async () => {

@@ -9,7 +9,6 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
   const needsReplacement = order.internal_status === 'replacement_required';
   const [message, setMessageText] = useState('');
   const [failed, setFailed] = useState(false);
-  const [justBooked, setJustBooked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [labelBusy, setLabelBusy] = useState(false);
   const [rateBusy, setRateBusy] = useState(false);
@@ -17,13 +16,12 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
   const [shiprocketQuotes, setShiprocketQuotes] = useState([]);
   const [shiprocketCourierId, setShiprocketCourierId] = useState('');
   const [courier, setCourier] = useState(order.courier || defaultCourierForOrder(order));
-  const [shipmentType, setShipmentType] = useState(needsReplacement ? 'replacement' : 'original');
+  const [shipmentType, setShipmentType] = useState('original');
   const [replacementPart, setReplacementPart] = useState('');
   const [selectedPickupLocation, setSelectedPickupLocation] = useState(pickupLocation || 'Sis Vars');
-  // A replacement starts blank so it cannot reuse the returning shipment's AWB or label.
-  const [labelUrl, setLabelUrl] = useState(needsReplacement ? '' : order.label_url || '');
-  const [awbNumber, setAwbNumber] = useState(needsReplacement ? '' : order.awb_number || '');
-  const [trackingUrl, setTrackingUrl] = useState(needsReplacement ? '' : order.tracking_url || '');
+  const [labelUrl, setLabelUrl] = useState(order.label_url || '');
+  const [awbNumber, setAwbNumber] = useState(order.awb_number || '');
+  const [trackingUrl, setTrackingUrl] = useState(order.tracking_url || '');
   const [deliveryDetails, setDeliveryDetails] = useState({
     phone: order.phone || '',
     pincode: order.pincode || '',
@@ -35,6 +33,7 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
   const canGenerateLabel = Boolean(labelUrl || awbNumber);
   const hasExistingShipment = Boolean(shipments.length || order.awb_number || order.shipment_status === 'shipment_booked');
   const manualOnly = !selectedBookingCourier?.enabled;
+  const bookDisabled = busy || (courier === 'shiprocket' && !shiprocketCourierId);
   const isReturn = ['reverse', 'rto'].includes(shipmentType);
 
   function setMessage(text) {
@@ -61,9 +60,9 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
     const form = new FormData(event.currentTarget);
     const body = Object.fromEntries(form.entries());
     if (submitter?.name) body[submitter.name] = submitter.value;
-    if (body.booking_action === 'book_courier' && (justBooked || (hasExistingShipment && shipmentType === 'original'))) {
+    if (body.booking_action === 'book_courier' && hasExistingShipment && shipmentType === 'original') {
       const confirmed = window.confirm(
-        `This order already has a shipment${order.awb_number ? ` (${order.awb_number})` : ''}. Book another ${isReturn ? 'return' : 'outbound'} shipment with a new reference?`
+        `This order already has a shipment${order.awb_number ? ` (${order.awb_number})` : ''}. Book a new outbound shipment with a new reference?`
       );
       if (!confirmed) return;
       body.allow_multiple_shipments = 'true';
@@ -87,7 +86,6 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
       if (data.label_url) setLabelUrl(data.label_url);
       if (data.awb_number) setAwbNumber(data.awb_number);
       if (data.tracking_url) setTrackingUrl(data.tracking_url);
-      setJustBooked(true);
       setMessage(data.demo ? 'Validated in demo mode. Configure courier credentials and Supabase to persist.' : data.message || 'Shipment saved.');
       router.refresh();
     } catch {
@@ -185,9 +183,9 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
 
   return (
     <form className="formGrid shipmentBookingForm" action={`/api/crm/orders/${order.id}/shipment`} method="post" onSubmit={submit} onInvalidCapture={revealInvalidField}>
-      {/* Enter activates a form's first submit button. Keeping that one disabled
-          means a real shipment is only booked by pressing a visible button. */}
-      <button type="submit" disabled aria-hidden="true" tabIndex={-1} style={{ display: 'none' }} />
+      {/* Enter activates a form's first submit button. Keep that as "Book", since
+          "Save manual AWB" now comes before the visible Book button. */}
+      <button type="submit" name="booking_action" value="book_courier" disabled={bookDisabled} aria-hidden="true" tabIndex={-1} style={{ display: 'none' }} />
       <input type="hidden" name="shiprocket_courier_id" value={shiprocketCourierId} />
       {needsDeliveryFix ? (
         <div className="shipmentSource full" role="alert">
@@ -220,6 +218,9 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
         </>
       )}
       <input type="hidden" name="country" value={order.country || 'IN'} />
+      {needsReplacement && shipmentType === 'original' ? (
+        <p className="odHint full">This order needs a replacement. Set <strong>Shipment purpose</strong> to <strong>Replacement outbound</strong> before booking.</p>
+      ) : null}
       <label>
         <span>Shipment purpose</span>
         <select name="shipment_type" value={shipmentType} onChange={event => setShipmentType(event.target.value)}>
@@ -306,7 +307,8 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
       <details className="odDisclosure full" open={manualOnly}>
         <summary>Already booked elsewhere? Add the AWB</summary>
         <div className="odDisclosureBody formGrid">
-          {manualOnly ? <p className="muted full">{selectedBookingCourier?.name || courier.replaceAll('_', ' ')} can’t be booked from here. Book with the courier, then save the AWB and tracking link.</p> : null}
+          {manualOnly ? <p className="muted full">{selectedBookingCourier?.name || courier.replaceAll('_', ' ')} isn’t set up for direct booking. Book with the courier, then save the AWB and tracking link here.</p> : null}
+          {order.awb_number && awbNumber === order.awb_number ? <p className="muted full">This is the AWB already on the order. Replace it to add a different shipment.</p> : null}
           <label>
             <span>AWB number</span>
             <input name="awb_number" value={awbNumber} onChange={event => setAwbNumber(event.target.value)} placeholder="From the courier" />
@@ -354,11 +356,9 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
           </>
         ) : null}
         {courier === 'shiprocket' ? <button type="button" className={shiprocketCourierId ? 'secondary' : ''} onClick={getShiprocketEstimates} disabled={rateBusy}>{rateBusy ? 'Loading couriers…' : 'Get Shiprocket estimates'}</button> : null}
-        {manualOnly ? null : (
-          <button type="submit" name="booking_action" value="book_courier" disabled={busy || (courier === 'shiprocket' && !shiprocketCourierId)} aria-busy={busy}>
-            {busy ? <><span className="buttonSpinner" aria-hidden="true" />Booking shipment…</> : `Book ${BOOK_LABELS[shipmentType]}`}
-          </button>
-        )}
+        <button type="submit" name="booking_action" value="book_courier" className={manualOnly ? 'secondary' : ''} disabled={bookDisabled} aria-busy={busy}>
+          {busy ? <><span className="buttonSpinner" aria-hidden="true" />Booking shipment…</> : `Book ${BOOK_LABELS[shipmentType]}`}
+        </button>
         {canGenerateLabel ? (
           <button type="button" className="secondary" onClick={openOrGenerateLabel} disabled={labelBusy}>
             {labelBusy ? 'Generating…' : labelUrl ? 'Open label' : 'Generate label'}

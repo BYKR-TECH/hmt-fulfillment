@@ -1104,6 +1104,7 @@ label span {
 .odStack { display: grid; gap: 16px; }
 .odStack > * { min-width: 0; }
 .odFlush { margin-bottom: 0; }
+.odHint { border-left: 3px solid var(--warn); margin: 0; padding: 4px 0 4px 10px; }
 
 .odFacts { display: grid; gap: 14px 18px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 0; }
 .odFacts dt { color: var(--muted); font-size: 12px; font-weight: 700; margin-bottom: 4px; }
