@@ -1,10 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { BOOKING_COURIERS, COURIERS } from '@/lib/crm/constants';
 
 export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pickupLocation = '' }) {
-  const [message, setMessage] = useState('');
+  const router = useRouter();
+  const needsReplacement = order.internal_status === 'replacement_required';
+  const [message, setMessageText] = useState('');
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [labelBusy, setLabelBusy] = useState(false);
   const [rateBusy, setRateBusy] = useState(false);
@@ -28,7 +32,25 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
   const services = selectedBookingCourier?.services || [];
   const canGenerateLabel = Boolean(labelUrl || awbNumber);
   const hasExistingShipment = Boolean(shipments.length || order.awb_number || order.shipment_status === 'shipment_booked');
-  const wixShipmentAvailable = Boolean(order.wix_fulfillment_id || order.awb_number || order.tracking_url);
+  const manualOnly = !selectedBookingCourier?.enabled;
+  const bookDisabled = busy || (courier === 'shiprocket' && !shiprocketCourierId);
+  const isReturn = ['reverse', 'rto'].includes(shipmentType);
+
+  function setMessage(text) {
+    setFailed(false);
+    setMessageText(text);
+  }
+
+  function setError(text) {
+    setFailed(true);
+    setMessageText(text);
+  }
+
+  // A closed section cannot show the browser's validation message.
+  function revealInvalidField(event) {
+    const section = event.target.closest('details');
+    if (section) section.open = true;
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -57,7 +79,7 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         const error = (data.validation || [data.error || 'Shipment booking failed']).join(', ');
-        setMessage(error);
+        setError(error);
         setNeedsDeliveryFix(/pincode|phone|address/i.test(error));
         return;
       }
@@ -65,8 +87,9 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
       if (data.awb_number) setAwbNumber(data.awb_number);
       if (data.tracking_url) setTrackingUrl(data.tracking_url);
       setMessage(data.demo ? 'Validated in demo mode. Configure courier credentials and Supabase to persist.' : data.message || 'Shipment saved.');
+      router.refresh();
     } catch {
-      setMessage('Shipment booking could not be completed. Please check your connection and try again.');
+      setError('No response received. Refresh the page and check for a new shipment before booking again.');
     } finally {
       setBusy(false);
     }
@@ -80,7 +103,7 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
       return;
     }
     if (!awbNumber) {
-      setMessage('AWB is required before generating a shipping label.');
+      setError('AWB is required before generating a shipping label.');
       return;
     }
     // Open synchronously so browsers do not block the label as a popup. The tab
@@ -93,7 +116,7 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         labelWindow?.close();
-        setMessage(data.error || 'Label generation failed.');
+        setError(data.error || 'Label generation failed.');
         return;
       }
       if (data.label_url) {
@@ -103,11 +126,11 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
         setMessage('Label opened in a new tab.');
       } else {
         labelWindow?.close();
-        setMessage('No label URL was returned by the courier.');
+        setError('No label URL was returned by the courier.');
       }
     } catch {
       labelWindow?.close();
-      setMessage('Label generation could not be completed. Please try again.');
+      setError('Label generation could not be completed. Please try again.');
     } finally {
       setLabelBusy(false);
     }
@@ -132,20 +155,18 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
     const form = new FormData(event.currentTarget.form);
     const body = Object.fromEntries(['weight_grams', 'length_cm', 'width_cm', 'height_cm', 'product_value'].map(key => [key, form.get(key)]));
     setRateBusy(true);
-    const response = await fetch(`/api/crm/orders/${order.id}/fedex-rate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    const data = await response.json().catch(() => ({}));
-    setRateBusy(false);
-    if (!response.ok || !data.ok) {
-      setMessage(data.error || 'FedEx estimate failed.');
-      return;
-    }
-    const quote = data.quotes?.[0] || null;
-    setFedexRate(quote);
-    setMessage(quote ? 'FedEx estimate loaded.' : 'FedEx returned no rate quotes for this shipment.');
+    try {
+      const response = await fetch(`/api/crm/orders/${order.id}/fedex-rate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || 'FedEx estimate failed.');
+      const quote = data.quotes?.[0] || null;
+      setFedexRate(quote);
+      setMessage(quote ? 'FedEx estimate loaded.' : 'FedEx returned no rate quotes for this shipment.');
+    } catch (error) { setError(error.message); } finally { setRateBusy(false); }
   }
 
   async function getShiprocketEstimates(event) {
@@ -157,11 +178,14 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
       if (!response.ok) throw new Error(data.error || 'Estimates failed');
       setShiprocketQuotes(data.quotes || []);
       setMessage(data.quotes?.length ? `${data.quotes.length} courier services available. Select one to book.` : 'No couriers available for this route.');
-    } catch (error) { setMessage(error.message); } finally { setRateBusy(false); }
+    } catch (error) { setError(error.message); } finally { setRateBusy(false); }
   }
 
   return (
-    <form id="replacement-booking" className="formGrid shipmentBookingForm" action={`/api/crm/orders/${order.id}/shipment`} method="post" onSubmit={submit}>
+    <form className="formGrid shipmentBookingForm" action={`/api/crm/orders/${order.id}/shipment`} method="post" onSubmit={submit} onInvalidCapture={revealInvalidField}>
+      {/* Enter activates a form's first submit button. Keep that as "Book", since
+          "Save manual AWB" now comes before the visible Book button. */}
+      <button type="submit" name="booking_action" value="book_courier" disabled={bookDisabled} aria-hidden="true" tabIndex={-1} style={{ display: 'none' }} />
       <input type="hidden" name="shiprocket_courier_id" value={shiprocketCourierId} />
       {needsDeliveryFix ? (
         <div className="shipmentSource full" role="alert">
@@ -194,14 +218,9 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
         </>
       )}
       <input type="hidden" name="country" value={order.country || 'IN'} />
-      <div className="shipmentSource full">
-        <div>
-          <strong>{wixShipmentAvailable ? 'Wix shipment data found' : 'No Wix shipment found'}</strong>
-          <p className="muted">{wixShipmentAvailable ? [order.courier, order.awb_number, order.wix_fulfillment_id].filter(Boolean).join(' · ') : 'Book a new shipment or save a manual AWB below.'}</p>
-          {order.selected_shipping_title ? <p className="muted">Wix delivery option: <strong>{order.selected_shipping_title}</strong></p> : null}
-        </div>
-        {order.tracking_url ? <a className="button secondary" href={order.tracking_url} target="_blank" rel="noreferrer">Open Wix tracking</a> : null}
-      </div>
+      {needsReplacement && shipmentType === 'original' ? (
+        <p className="odHint full">This order needs a replacement. Set <strong>Shipment purpose</strong> to <strong>Replacement outbound</strong> before booking.</p>
+      ) : null}
       <label>
         <span>Shipment purpose</span>
         <select name="shipment_type" value={shipmentType} onChange={event => setShipmentType(event.target.value)}>
@@ -224,16 +243,6 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
         </label>
       ) : null}
       <label>
-        <span>Pickup location</span>
-        <select name="pickup_location" value={selectedPickupLocation} onChange={event => setSelectedPickupLocation(event.target.value)}>
-          {!['Sis Vars', 'HSR GDP', 'Hold My Throttle HQ', 'Sai Preetham'].includes(selectedPickupLocation) ? <option value={selectedPickupLocation}>{selectedPickupLocation}</option> : null}
-          <option value="Sis Vars">Sis Vars</option>
-          <option value="HSR GDP">HSR GDP</option>
-          <option value="Hold My Throttle HQ">Hold My Throttle HQ</option>
-          <option value="Sai Preetham">Sai Preetham</option>
-        </select>
-      </label>
-      <label>
         <span>Courier</span>
         <select name="courier" value={courier} onChange={event => { setCourier(event.target.value); setShiprocketQuotes([]); setShiprocketCourierId(''); }}>
           {Array.from(new Set([order.courier, ...COURIERS].filter(Boolean))).map(courier => (
@@ -243,7 +252,7 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
       </label>
       <label>
         <span>Service</span>
-        <select name="service_code" value={['reverse', 'rto'].includes(shipmentType) ? 'reverse_pickup' : undefined} defaultValue={services[0]?.code || 'manual'} disabled={!services.length || ['reverse', 'rto'].includes(shipmentType)}>
+        <select name="service_code" value={isReturn ? 'reverse_pickup' : undefined} defaultValue={services[0]?.code || 'manual'} disabled={!services.length || isReturn}>
           {services.length ? services.map(service => (
             <option value={service.code} key={service.code}>{service.name}</option>
           )) : <option value="manual">Manual / not configured</option>}
@@ -254,74 +263,69 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
         <input name="weight_grams" type="number" min="1" step="1" defaultValue={packageDefaults.weightGrams || 400} />
       </label>
       <label>
-        <span>Product value ({order.currency || 'INR'})</span>
-        <input name="product_value" type="number" step="0.01" defaultValue={order.order_value || ''} />
-      </label>
-      <label>
-        <span>Length (cm)</span>
-        <input name="length_cm" type="number" min="0.1" step="0.1" defaultValue={packageDefaults.lengthCm || 23} />
-      </label>
-      <label>
-        <span>Width (cm)</span>
-        <input name="width_cm" type="number" min="0.1" step="0.1" defaultValue={packageDefaults.widthCm || 14} />
-      </label>
-      <label>
-        <span>Height (cm)</span>
-        <input name="height_cm" type="number" min="0.1" step="0.1" defaultValue={packageDefaults.heightCm || 6} />
-      </label>
-      <label>
-        <span>Payment mode</span>
-        <select name="payment_mode" defaultValue="Prepaid">
-          <option>Prepaid</option>
-          <option>COD</option>
+        <span>Pickup location</span>
+        <select name="pickup_location" value={selectedPickupLocation} onChange={event => setSelectedPickupLocation(event.target.value)}>
+          {!['Sis Vars', 'HSR GDP', 'Hold My Throttle HQ', 'Sai Preetham'].includes(selectedPickupLocation) ? <option value={selectedPickupLocation}>{selectedPickupLocation}</option> : null}
+          <option value="Sis Vars">Sis Vars</option>
+          <option value="HSR GDP">HSR GDP</option>
+          <option value="Hold My Throttle HQ">Hold My Throttle HQ</option>
+          <option value="Sai Preetham">Sai Preetham</option>
         </select>
       </label>
-      <label>
-        <span>AWB/manual override</span>
-        <input name="awb_number" value={awbNumber} onChange={event => setAwbNumber(event.target.value)} placeholder="Optional when courier API returns AWB" />
-      </label>
-      <label>
-        <span>Direct tracking link{['delhivery', 'fedex', 'shiprocket'].includes(courier) ? ' (optional)' : ''}</span>
-        <input name="tracking_url" type="url" value={trackingUrl} onChange={event => setTrackingUrl(event.target.value)} placeholder="https://carrier.example/track/..." required={!['delhivery', 'fedex', 'shiprocket'].includes(courier)} />
-      </label>
-      <label>
-        <span>Label URL</span>
-        <input name="label_url" value={labelUrl} onChange={event => setLabelUrl(event.target.value)} placeholder="Supabase Storage or courier label URL" />
-      </label>
-      {courier !== 'shiprocket' ? <label className="checkItem full">
-        <input type="checkbox" name="insurance" />
-        <span>Insurance option requested</span>
-      </label> : <p className="muted full">Secure opt-in is off. Turn off Auto Secure in Shiprocket account settings too to prevent automatic cover.</p>}
-      {selectedBookingCourier && !selectedBookingCourier.enabled ? (
-        <p className="muted full">Direct API booking for {selectedBookingCourier.name} is not configured yet. Save the shipment with a manual AWB for now.</p>
-      ) : null}
-      <div className="toolbar full">
-        <button type="submit" name="booking_action" value="book_courier" disabled={busy || (courier === 'shiprocket' && !shiprocketCourierId)} aria-busy={busy}>
-          {busy ? <><span className="buttonSpinner" aria-hidden="true" />Booking shipment…</> : `Book ${shipmentType === 'original' ? 'shipment' : shipmentType}`}
-        </button>
-        <button type="submit" name="booking_action" value="save_manual_awb" className="secondary" disabled={busy}>Save manual AWB</button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={openOrGenerateLabel}
-          disabled={labelBusy || !canGenerateLabel}
-        >
-          {labelBusy ? 'Generating...' : labelUrl ? 'Open label' : 'Generate label'}
-        </button>
-        {labelUrl ? <a className="button secondary" href={labelUrl} target="_blank" rel="noreferrer">Download label</a> : null}
-        {courier === 'fedex' ? (
-          <>
-            <button type="button" className="secondary" onClick={getFedexEstimate} disabled={rateBusy}>
-              {rateBusy ? 'Checking FedEx...' : 'Get FedEx estimate'}
-            </button>
-            <button type="button" className="secondary" onClick={downloadFedexTemplate}>
-              Generate FedEx Excel
-            </button>
-          </>
-        ) : null}
-        {courier === 'shiprocket' ? <button type="button" className="secondary" onClick={getShiprocketEstimates} disabled={rateBusy}>{rateBusy ? 'Loading couriers…' : 'Get Shiprocket estimates'}</button> : null}
-        {message ? <span className="muted" role="status">{message}</span> : null}
-      </div>
+      <details className="odDisclosure full">
+        <summary>More options: size, value, payment and insurance</summary>
+        <div className="odDisclosureBody formGrid">
+          <label>
+            <span>Length (cm)</span>
+            <input name="length_cm" type="number" min="0.1" step="0.1" defaultValue={packageDefaults.lengthCm || 23} />
+          </label>
+          <label>
+            <span>Width (cm)</span>
+            <input name="width_cm" type="number" min="0.1" step="0.1" defaultValue={packageDefaults.widthCm || 14} />
+          </label>
+          <label>
+            <span>Height (cm)</span>
+            <input name="height_cm" type="number" min="0.1" step="0.1" defaultValue={packageDefaults.heightCm || 6} />
+          </label>
+          <label>
+            <span>Product value ({order.currency || 'INR'})</span>
+            <input name="product_value" type="number" step="0.01" defaultValue={order.order_value || ''} />
+          </label>
+          <label>
+            <span>Payment mode</span>
+            <select name="payment_mode" defaultValue="Prepaid">
+              <option>Prepaid</option>
+              <option>COD</option>
+            </select>
+          </label>
+          {courier !== 'shiprocket' ? <label className="checkItem full">
+            <input type="checkbox" name="insurance" />
+            <span>Insurance option requested</span>
+          </label> : <p className="muted full">Secure opt-in is off. Turn off Auto Secure in Shiprocket account settings too to prevent automatic cover.</p>}
+        </div>
+      </details>
+      <details className="odDisclosure full" open={manualOnly}>
+        <summary>Already booked elsewhere? Add the AWB</summary>
+        <div className="odDisclosureBody formGrid">
+          {manualOnly ? <p className="muted full">{selectedBookingCourier?.name || courier.replaceAll('_', ' ')} isn’t set up for direct booking. Book with the courier, then save the AWB and tracking link here.</p> : null}
+          {order.awb_number && awbNumber === order.awb_number ? <p className="muted full">This is the AWB already on the order. Replace it to add a different shipment.</p> : null}
+          <label>
+            <span>AWB number</span>
+            <input name="awb_number" value={awbNumber} onChange={event => setAwbNumber(event.target.value)} placeholder="From the courier" />
+          </label>
+          <label>
+            <span>Direct tracking link{['delhivery', 'fedex', 'shiprocket'].includes(courier) ? ' (optional)' : ''}</span>
+            <input name="tracking_url" type="url" value={trackingUrl} onChange={event => setTrackingUrl(event.target.value)} placeholder="https://carrier.example/track/..." required={!['delhivery', 'fedex', 'shiprocket'].includes(courier)} />
+          </label>
+          <label>
+            <span>Label URL</span>
+            <input name="label_url" value={labelUrl} onChange={event => setLabelUrl(event.target.value)} placeholder="Supabase Storage or courier label URL" />
+          </label>
+          <div className="toolbar full">
+            <button type="submit" name="booking_action" value="save_manual_awb" className={manualOnly ? '' : 'secondary'} disabled={busy}>Save manual AWB</button>
+          </div>
+        </div>
+      </details>
       {courier === 'shiprocket' && shiprocketQuotes.length > 0 ? <fieldset className="full shiprocketQuotes"><legend>Choose a courier</legend>
         {shiprocketQuotes.map(quote => <label className="shiprocketQuote" key={quote.courierId}>
           <input type="radio" name="shiprocket_quote" checked={shiprocketCourierId === String(quote.courierId)} onChange={() => setShiprocketCourierId(String(quote.courierId))} />
@@ -329,7 +333,6 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
           <strong>{quote.currency} {quote.rate?.toFixed(2)}</strong>
         </label>)}
         <p className="muted">Booking requests pickup automatically. The confirmation will show whether pickup succeeded.</p>
-        <button type="submit" name="booking_action" value="book_courier" disabled={busy || !shiprocketCourierId}>{busy ? 'Booking…' : 'Book selected courier'}</button>
       </fieldset> : null}
       {courier === 'fedex' && fedexRate ? (
         <div className="shipmentSource full">
@@ -341,9 +344,34 @@ export function ShipmentForm({ order, shipments = [], packageDefaults = {}, pick
           </div>
         </div>
       ) : null}
+      <div className="toolbar full">
+        {courier === 'fedex' ? (
+          <>
+            <button type="button" className="secondary" onClick={getFedexEstimate} disabled={rateBusy}>
+              {rateBusy ? 'Checking FedEx…' : 'Get FedEx estimate'}
+            </button>
+            <button type="button" className="secondary" onClick={downloadFedexTemplate}>
+              Generate FedEx Excel
+            </button>
+          </>
+        ) : null}
+        {courier === 'shiprocket' ? <button type="button" className={shiprocketCourierId ? 'secondary' : ''} onClick={getShiprocketEstimates} disabled={rateBusy}>{rateBusy ? 'Loading couriers…' : 'Get Shiprocket estimates'}</button> : null}
+        <button type="submit" name="booking_action" value="book_courier" className={manualOnly ? 'secondary' : ''} disabled={bookDisabled} aria-busy={busy}>
+          {busy ? <><span className="buttonSpinner" aria-hidden="true" />Booking shipment…</> : `Book ${BOOK_LABELS[shipmentType]}`}
+        </button>
+        {canGenerateLabel ? (
+          <button type="button" className="secondary" onClick={openOrGenerateLabel} disabled={labelBusy}>
+            {labelBusy ? 'Generating…' : labelUrl ? 'Open label' : 'Generate label'}
+          </button>
+        ) : null}
+      </div>
+      {courier === 'shiprocket' && !shiprocketCourierId ? <p className="muted full">Get estimates and choose a courier to book with Shiprocket.</p> : null}
+      <p role="status" className={`full bookingMessage ${failed ? 'dangerText' : ''}`}>{message}</p>
     </form>
   );
 }
+
+const BOOK_LABELS = { original: 'shipment', replacement: 'replacement', reverse: 'reverse pickup', rto: 'RTO shipment' };
 
 function defaultCourierForOrder(order = {}) {
   const country = String(order.shipping_country || order.country || 'IN').trim().toUpperCase();

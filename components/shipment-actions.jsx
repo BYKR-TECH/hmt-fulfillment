@@ -15,41 +15,41 @@ export function ShipmentActions({ orderId, shipment }) {
   const canRaisePickup = canPrint && shipment.direction !== 'reverse' && !status.startsWith('rto') && !['pickup_pending', 'picked-up', 'picked_up', 'dispatched', 'in-transit', 'in_transit', 'out-for-delivery', 'out_for_delivery', 'delivered', 'cancelled', 'canceled', 'returned', 'rto'].includes(status);
   const canSendWhatsApp = Boolean(shipment.id && shipment.waybill && shipment.direction !== 'reverse' && !status.startsWith('rto') && !['cancelled', 'canceled', 'returned', 'rto', 'failed', 'pending', 'pending-zone', 'pending-international'].includes(status));
 
+  async function send(action, options, fallback) {
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch(`/api/crm/orders/${orderId}/shipments/${shipment.id}/${action}`, options);
+      const result = await response.json().catch(() => ({}));
+      setMessage(result.message || result.error || (response.ok ? fallback : 'The request failed. Please try again.'));
+      return result;
+    } catch {
+      setMessage('No response received. Refresh the page to check before trying again.');
+      return {};
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function cancel() {
     if (!window.confirm(`Cancel ${shipment.courier_code} shipment ${shipment.waybill || shipment.order_number}? This cannot be undone.`)) return;
-    setBusy(true);
-    setMessage('');
-    const response = await fetch(`/api/crm/orders/${orderId}/shipments/${shipment.id}/cancel`, { method: 'POST' });
-    const result = await response.json().catch(() => ({}));
-    setBusy(false);
-    setMessage(result.message || result.error || 'Cancellation request finished.');
+    const result = await send('cancel', { method: 'POST' }, 'Cancellation request finished.');
     if (result.ok) window.location.reload();
   }
 
   async function raisePickup() {
     const defaults = defaultPickupWindow();
-    setBusy(true);
-    setMessage('');
-    const response = await fetch(`/api/crm/orders/${orderId}/shipments/${shipment.id}/pickup`, {
+    const result = await send('pickup', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pickup_date: defaults.date, pickup_time: defaults.time, pickup_location: shipment.pickup_location, expected_package_count: 1 })
-    });
-    const result = await response.json().catch(() => ({}));
-    setBusy(false);
-    setMessage(result.message || result.error || 'Pickup request finished.');
+    }, 'Pickup request finished.');
     if (result.ok) window.location.reload();
   }
 
   async function sendWhatsApp() {
     if (!window.confirm(`Send the shipment confirmation for AWB ${shipment.waybill} on WhatsApp?`)) return;
-    setBusy(true);
-    setMessage('');
-    const response = await fetch(`/api/crm/orders/${orderId}/shipments/${shipment.id}/send-shipment-confirmation`, { method: 'POST' });
-    const result = await response.json().catch(() => ({}));
-    setBusy(false);
-    setMessage(result.message || result.error || 'WhatsApp request finished.');
+    await send('send-shipment-confirmation', { method: 'POST' }, 'WhatsApp request finished.');
   }
 
-  return <div className="shipmentActions"><FulfillShipmentButton orderId={orderId} shipment={shipment} />{canPrint ? <PrintLabelButton shipmentId={shipment.id} /> : null}{canSendWhatsApp ? <button type="button" className="button secondary" onClick={sendWhatsApp} disabled={busy}>{busy ? 'Sending…' : 'Send WhatsApp update'}</button> : null}{canRaisePickup ? <button type="button" className="button secondary" onClick={raisePickup} disabled={busy}>{busy ? 'Raising…' : 'Raise pickup'}</button> : null}{canCancel ? <button type="button" className="button danger" onClick={cancel} disabled={busy}>{busy ? 'Cancelling…' : 'Cancel'}</button> : null}{message ? <small>{message}</small> : null}</div>;
+  return <div className="shipmentActions"><FulfillShipmentButton orderId={orderId} shipment={shipment} />{canPrint ? <PrintLabelButton shipmentId={shipment.id} /> : null}{canSendWhatsApp ? <button type="button" className="button secondary" onClick={sendWhatsApp} disabled={busy}>{busy ? 'Working…' : 'Send WhatsApp update'}</button> : null}{canRaisePickup ? <button type="button" className="button secondary" onClick={raisePickup} disabled={busy}>{busy ? 'Working…' : 'Raise pickup'}</button> : null}{canCancel ? <button type="button" className="button danger" onClick={cancel} disabled={busy}>{busy ? 'Working…' : 'Cancel shipment'}</button> : null}<small role="status">{message}</small></div>;
 }

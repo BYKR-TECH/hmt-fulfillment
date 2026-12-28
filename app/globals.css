@@ -8,8 +8,8 @@
   --soft: #eef2f6;
   --brand: #0b6b5b;
   --brand-strong: #084d42;
-  --accent: #d64545;
-  --warn: #b7791f;
+  --accent: #c23030;
+  --warn: #8a5300;
   --ok: #217a44;
   --info: #2563a9;
   --shadow: 0 10px 32px rgba(24, 36, 48, 0.08);
@@ -74,7 +74,7 @@ button.danger {
 }
 
 button:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.65;
 }
 
@@ -460,6 +460,16 @@ td {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--info);
+  outline-offset: 2px;
 }
 
 .iconButton {
@@ -1048,3 +1058,119 @@ label span {
 .orderAmounts a { display: block; font-size: 13px; margin-top: 8px; }
 .orderPagination { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding: 16px; font-size: 13px; }
 .orderPagination > div { align-items: center; display: flex; gap: 12px; }
+
+/* Order detail page */
+.odHeader { flex-wrap: wrap; }
+.odHeader .muted { margin-bottom: 0; }
+.odBack { color: var(--brand); display: inline-block; font-size: 14px; font-weight: 650; margin-bottom: 6px; padding: 4px 0; }
+.odBack:hover { text-decoration: underline; }
+.odTitle { align-items: center; display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 6px; }
+.odTitle h1 { margin: 0; }
+
+.odMenu { position: relative; }
+.odMenu > summary { list-style: none; }
+.odMenu > summary::-webkit-details-marker { display: none; }
+.odMenu > summary::after { content: "▾"; }
+.odMenuPanel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); display: grid; gap: 2px; padding: 8px; position: absolute; right: 0; top: calc(100% + 6px); width: 260px; z-index: 10; }
+.odMenuPanel > a { border-radius: 6px; padding: 11px 10px; }
+.odMenuPanel > a:hover { background: var(--soft); }
+.odMenuPanel .shippingLabelUpload { border-top: 1px solid var(--line); display: grid; gap: 8px; margin-top: 6px; padding-top: 10px; }
+.odMenuPanel .shippingLabelUpload .button { justify-content: center; }
+
+.odNext { align-items: center; background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--muted); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; margin-bottom: 14px; padding: 16px 18px; }
+.odNext > div { flex: 1 1 320px; }
+.odNext h2 { margin-bottom: 4px; }
+.odNext p:last-child { margin-bottom: 0; }
+.odNext.danger { background: #fff5f5; border-color: var(--accent); }
+.odNext.warn { border-left-color: #d99a1c; }
+.odNext.info { border-left-color: var(--info); }
+.odNext.ok { border-left-color: var(--ok); }
+.odNotice { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; overflow-wrap: anywhere; padding: 12px 14px; }
+.odNotice.danger { background: #fff5f5; border-color: var(--accent); color: var(--accent); }
+.odNotice.ok { border-color: var(--ok); color: var(--ok); }
+
+.odNav { background: var(--bg); border-bottom: 1px solid var(--line); display: flex; gap: 4px; margin-bottom: 14px; overflow-x: auto; position: sticky; top: 0; z-index: 5; }
+.odNav a { border-radius: 6px; color: var(--ink); flex: none; font-size: 14px; font-weight: 650; padding: 12px; }
+.odNav a:hover { background: var(--soft); }
+.odNav a:focus-visible { outline-offset: -3px; }
+#order, #payment, #packing, #shipping, #booking, #history, #status { scroll-margin-top: 58px; }
+
+.odColumns { align-items: start; display: grid; gap: 14px; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); }
+.odColumns > * { min-width: 0; }
+.odColumns .contentsTable { min-width: 0; }
+.odColumns .contentsTable th, .odColumns .contentsTable td { padding: 10px 12px; }
+.odColumns .contentsTable th:first-child, .odColumns .contentsTable td:first-child { padding-left: 16px; }
+.panelHeader h2 { margin-bottom: 0; }
+.odStack { display: grid; gap: 16px; }
+.odStack > * { min-width: 0; }
+.odFlush { margin-bottom: 0; }
+.odHint { border-left: 3px solid var(--warn); margin: 0; padding: 4px 0 4px 10px; }
+
+.odFacts { display: grid; gap: 14px 18px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 0; }
+.odFacts dt { color: var(--muted); font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+.odFacts dd { font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+.odFacts dd .muted { font-weight: 400; }
+.odFacts .wide { grid-column: 1 / -1; }
+.odFacts dd a, .odBlock p a { color: var(--brand); font-weight: 650; }
+.odFacts dd a:hover, .odBlock p a:hover { text-decoration: underline; }
+
+.odBlock + .odBlock { border-top: 1px solid var(--line); padding-top: 14px; }
+.odBlockHead { align-items: center; display: flex; justify-content: space-between; margin-bottom: 6px; min-height: 36px; }
+.odBlockHead h3 { color: var(--muted); font-size: 13px; margin: 0; }
+.odBlock p { font-size: 14px; margin-bottom: 4px; overflow-wrap: anywhere; }
+.odBlock address { font-size: 14px; font-style: normal; line-height: 1.5; overflow-wrap: anywhere; }
+.odBlock address span { display: block; }
+.odCopyRow { align-items: center; display: flex; gap: 8px; }
+div.odCopyRow { align-items: flex-start; justify-content: space-between; }
+.copyControl { align-items: center; display: inline-flex; flex: none; gap: 6px; }
+.copyControl small { color: var(--ok); font-weight: 650; }
+.copyControl small:empty { display: none; }
+.editButton { font-size: 13px; gap: 6px; min-height: 36px; padding: 6px 11px; }
+
+.odFieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
+.odFieldset legend { font-weight: 650; margin-bottom: 10px; padding: 0; }
+.odChecklist { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.odChecklist .checkItem { cursor: pointer; min-height: 44px; }
+.odChecklist .checkItem span { color: var(--ink); font-size: 14px; font-weight: 500; }
+.odChecklist .checkItem input { accent-color: var(--brand); height: 18px; width: 18px; }
+
+.odDisclosure { border: 1px solid var(--line); border-radius: 8px; }
+.formGrid details.odDisclosure.full { display: block; }
+.odDisclosure > summary { border-radius: 8px; cursor: pointer; font-weight: 650; min-height: 44px; padding: 12px 14px; }
+.odDisclosure > summary:hover { background: #f8fafc; }
+.odDisclosureBody { border-top: 1px solid var(--line); padding: 14px; }
+.shipmentBookingForm .toolbar.full { display: flex; }
+.bookingMessage { margin: 0; }
+.bookingMessage:empty { display: none; }
+
+.odShipments { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.odShipment { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 12px; padding: 14px; }
+.odShipment > p { margin: 0; }
+.odShipmentHead { align-items: center; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.odShipmentHead h3 { margin: 0; }
+.odShipmentHead small { margin-left: auto; }
+.odShipment .shipmentActions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.odShipment .shipmentActions .button { min-height: 38px; padding: 8px 13px; }
+.odShipment .shipmentActions .button.danger { background: #fff; border-color: var(--accent); color: var(--accent); }
+.odShipment .shipmentActions small:empty { display: none; }
+
+.odHistory { list-style: none; margin: 0; padding: 0; }
+.odHistory p { font-size: 14px; margin: 4px 0 0; overflow-wrap: anywhere; }
+.odSide .orderStatusControl { margin-top: 0; }
+.odSide .panelHeader { flex-wrap: wrap; }
+.odSide .orderStatusFields { grid-template-columns: 1fr; }
+.odSide .orderStatusFields button { justify-content: center; }
+
+@media (max-width: 980px) {
+  .odColumns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+@media (max-width: 760px) {
+  .odHeader .toolbar, .odNext > .button { width: 100%; }
+  .odNext > .button { justify-content: center; }
+  .odHeader .toolbar > * { flex: 1; }
+  .odMenu > summary, .odHeader .button { justify-content: center; }
+  .odHeader .button, .odNext .button, .odShipment .shipmentActions .button, .odStack button, #packing button, .odSide button, .editButton { min-height: 44px; }
+  .odStack .iconButton { height: 44px; width: 44px; }
+  .odShipmentHead small { margin-left: 0; width: 100%; }
+}
