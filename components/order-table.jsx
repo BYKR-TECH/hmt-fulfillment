@@ -95,6 +95,7 @@ export function OrderTable({ orders, showQuickBook = false }) {
               <TableCell className="max-w-52">
                 <p className="truncate font-medium">{customer.recipientName}</p>
                 {customer.billedTo ? <p className="truncate text-muted-foreground text-xs">Billed to {customer.billedTo}</p> : null}
+                {customer.phone ? <p className="text-xs"><a className="hover:underline" href={`tel:${customer.phone.replace(/[^\d+]/g, '')}`}>{customer.phone}</a></p> : null}
                 {location ? <p className="truncate text-muted-foreground text-xs">{location}</p> : null}
               </TableCell>
               <TableCell className="max-w-64">

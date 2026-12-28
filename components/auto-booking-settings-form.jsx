@@ -19,7 +19,7 @@ export function AutoBookingSettingsFields({ settings }) {
       <label><span>Allowed sources (comma separated)</span><input name="auto_booking_sources" defaultValue={settings.allowedSources.join(', ')} /><small>woocommerce, wix, manual. Blank disables booking for every source.</small></label>
       {check('require_paid', 'Require paid / approved payment', settings.requirePaid)}
       {check('skip_hold', 'Skip orders with automation hold', settings.skipAutomationHold)}
-      {check('require_packed', 'Require packed order or completed packing task', settings.requirePacked)}
+      {settings.requirePacked ? check('require_packed', 'Only book orders already marked packed. Packing has been removed, so turn this off or new orders will not be booked.', true) : null}
       <label><span>Allowed countries (ISO codes; blank allows all)</span><input name="auto_booking_countries" defaultValue={settings.allowedCountries.join(', ')} /></label>
       <label><span>Maximum order value (order currency; blank means unlimited)</span><input type="number" min="0.01" step="any" name="auto_booking_max_value" defaultValue={settings.maxOrderValue ?? ''} /></label>
       <label><span>Run from (IST; blank means any time)</span><input type="time" name="auto_booking_run_time" defaultValue={settings.runTime} /></label>

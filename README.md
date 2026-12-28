@@ -6,7 +6,7 @@ Use a feature branch and pull request to `main`. Validated commits on `main` dep
 
 This repository now contains a Next.js internal Operations CRM for Hold My Throttle.
 
-The CRM manages orders from WooCommerce, Wix, and manual entry; fulfillment; packing; shipment booking; pickup and delivery tracking; support; integration errors; and audit history in Supabase.
+The CRM manages orders from WooCommerce, Wix, and manual entry; fulfillment; shipment booking; pickup and delivery tracking; support; integration errors; and audit history in Supabase.
 
 ## WhatsApp order updates (Raspberry Pi)
 
@@ -72,7 +72,6 @@ WIX_SYNC_PAGE_SIZE=25 npm run sync:wix-crm
 - `/` dashboard
 - `/orders`
 - `/orders/[id]`
-- `/packing`
 - `/shipments`
 - `/pickup`
 - `/integration-errors`

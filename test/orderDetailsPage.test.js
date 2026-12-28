@@ -64,7 +64,7 @@ function fixture(index, source = 'wix') {
   return { id: `id-${String(index).padStart(5, '0')}`, source, external_order_id: String(index), source_created_at: '2026-09-30T10:00:00Z',
     internal_status: index % 2 ? 'new' : 'delivered', total_amount: 118, tax_amount: 18, subtotal: 100, shipping_amount: 0,
     order_items: [{ id: `item-${index}`, product_name: `Kit ${index}`, quantity: 1, total_price: 118, hsn_code: '90328910' }],
-    customers: { name: `Buyer ${index}`, tax_id: '29ABCDE1234F1Z5', tax_id_type: 'GSTIN' },
+    customers: { phone: '+91 90000 00000', name: `Buyer ${index}`, tax_id: '29ABCDE1234F1Z5', tax_id_type: 'GSTIN' },
     shipping_address: { address_line1: `${index} Shipping Road`, address_line2: 'Apartment 2', city: 'Bengaluru', state: 'KA', postal_code: '560102', country: 'IN' },
     billing_address: { address_line1: `${index} Billing Road`, city: 'Pune', state: 'MH', postal_code: '411001', country: 'IN' }
   };
@@ -148,7 +148,7 @@ test('Orders list shows one concise row per order without address or tax details
     '@/components/ui/table': Object.fromEntries(['Table', 'TableHeader', 'TableBody', 'TableRow', 'TableHead', 'TableCell'].map((name, i) => [name, ({ children, className, colSpan }) => React.createElement(['table', 'thead', 'tbody', 'tr', 'th', 'td'][i], { className, colSpan }, children)]))
   });
   const html = renderToStaticMarkup(React.createElement(OrderTable, { orders }));
-  for (const text of ['Customer name not provided', 'Kit 1', 'Kit 2', 'href="/orders/']) assert.ok(html.includes(text), `Missing ${text}`);
+  for (const text of ['Customer name not provided', 'href="tel:+919000000000"', 'Kit 1', 'Kit 2', 'href="/orders/']) assert.ok(html.includes(text), `Missing ${text}`);
   for (const text of ['1 Shipping Road', '1 Billing Road', 'Tax recorded', 'orderDetailsRow', 'Shipping, billing']) assert.ok(!html.includes(text), `Unexpected ${text}`);
   assert.equal((html.match(/<tr/g) || []).length, 3);
   assert.doesNotMatch(html, /undefined|NaN/);

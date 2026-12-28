@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ORDER_STATUSES, STATUS_FILTERS } from '@/lib/crm/constants';
+import { STATUS_FILTERS, selectableOrderStatuses } from '@/lib/crm/constants';
 
 const STATUS_LABELS = Object.fromEntries(STATUS_FILTERS);
 
@@ -54,7 +54,7 @@ export function OrderStatusControl({ order }) {
         <label>
           <span>Status</span>
           <select value={status} onChange={event => setStatus(event.target.value)} disabled={saving}>
-            {ORDER_STATUSES.map(option => <option value={option} key={option}>{statusLabel(option)}</option>)}
+            {selectableOrderStatuses(order.internal_status).map(option => <option value={option} key={option}>{statusLabel(option)}</option>)}
           </select>
         </label>
         <label className="statusNote">

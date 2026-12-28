@@ -1,6 +1,5 @@
 import {
 	AlertTriangle,
-	Boxes,
 	ClipboardList,
 	Clock,
 	Cog,
@@ -23,7 +22,6 @@ export const navGroups = [
 		label: "Fulfilment",
 		items: [
 			{ title: "Orders", path: "/orders", icon: ClipboardList },
-			{ title: "Packing queue", path: "/packing", icon: Boxes },
 			{ title: "Need it sooner", path: "/urgent-delivery", icon: Clock },
 			{ title: "Book shipments", path: "/shipments", icon: Truck },
 			{ title: "Awaiting pickup", path: "/pickup", icon: PackageCheck },

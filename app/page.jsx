@@ -16,9 +16,9 @@ export default async function DashboardPage() {
   ]);
 
   const queues = [
-    { label: 'Orders to pack', value: summary.ordersToPack, hint: 'Paid and waiting to be packed', href: '/packing', linkLabel: 'Open packing queue' },
-    { label: 'Shipments to book', value: summary.shipmentsToBook, hint: 'Packed, no AWB yet', href: '/shipments', linkLabel: 'Book shipments' },
+    { label: 'Shipments to book', value: summary.shipmentsToBook, hint: 'Paid, no AWB yet', href: '/shipments', linkLabel: 'Book shipments' },
     { label: 'Pickup pending', value: summary.pickupPending, hint: 'Booked, courier not collected', href: '/pickup', linkLabel: 'View pickups' },
+    { label: 'In transit', value: summary.inTransit, hint: 'Collected by the courier', href: '/shipments?tab=all', linkLabel: 'Track shipments' },
     { label: 'Open issues', value: summary.openIssues, hint: 'Reported issues and warranty cases', href: '/orders?status=issue_reported', linkLabel: 'Review issues', urgent: true }
   ];
 
@@ -29,7 +29,6 @@ export default async function DashboardPage() {
   ];
 
   const deliveries = [
-    { label: 'In transit', hint: 'Collected by the courier', value: summary.inTransit, icon: TruckIcon },
     { label: 'Out for delivery', hint: 'Arriving at the customer', value: summary.outForDelivery, icon: MapPin },
     { label: 'Delivered today', hint: 'Shipments marked delivered today', value: summary.deliveredToday, icon: PackageCheck }
   ];
@@ -39,7 +38,7 @@ export default async function DashboardPage() {
       <header className="pageHeader">
         <div>
           <h1>Operations command center</h1>
-          <p className="muted">What needs doing today, from packing to delivery.</p>
+          <p className="muted">What needs doing today, from booking to delivery.</p>
         </div>
         <div className="toolbar">
           <form className="searchField dashboardSearch" action="/orders" role="search">

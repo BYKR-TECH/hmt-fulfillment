@@ -13,7 +13,7 @@ const { transformSync } = require('next/dist/build/swc');
 // No production database, session, or shipment side effects are involved.
 async function renderHomepage({ orders = [], withTrend = true } = {}) {
   const summary = {
-    newOrders: 7, ordersToPack: 6, shipmentsToBook: 5, pickupPending: 4,
+    newOrders: 7, shipmentsToBook: 5, pickupPending: 4,
     deliveredToday: 3, inTransit: 9, outForDelivery: 8, openIssues: 0, failedPickups: 2, rtoCount: 1,
     ...(withTrend ? { dailyOrders: [{ date: '2026-10-27', orders: 2, revenue: 25998 }, { date: '2026-10-28', orders: 1, revenue: 12999 }] } : {})
   };
@@ -44,16 +44,16 @@ test('home route renders the operations dashboard and operational links', async 
   const html = await renderHomepage({
     orders: [{ id: 'order-1', order_number: 'TEST-10587' }]
   });
-  for (const text of ['Operations command center', 'Orders to pack', 'Shipments to book', 'Pickup pending', 'Open issues', 'TEST-10587']) assert.ok(html.includes(text), `Missing ${text}`);
-  assert.match(html, /Orders to pack<\/span><strong>6<\/strong>/);
+  for (const text of ['Operations command center', 'Shipments to book', 'Pickup pending', 'Open issues', 'TEST-10587']) assert.ok(html.includes(text), `Missing ${text}`);
+  assert.doesNotMatch(html, /pack/i);
   assert.match(html, /Shipments to book<\/span><strong>5<\/strong>/);
   assert.match(html, /Failed deliveries=2/);
   assert.match(html, /Returns \(RTO\)=1/);
   assert.match(html, /Delivered today=3/);
-  assert.match(html, /In transit=9/);
+  assert.match(html, /In transit<\/span><strong>9<\/strong>/);
   assert.match(html, /Out for delivery=8/);
   assert.match(html, /orders-chart:2/);
-  for (const path of ['/packing', '/shipments', '/pickup']) assert.ok(html.includes(`href="${path}"`), `Missing link ${path}`);
+  for (const path of ['/shipments', '/pickup']) assert.ok(html.includes(`href="${path}"`), `Missing link ${path}`);
   assert.match(html, /action="\/orders"/);
   assert.match(html, /name="q"/);
   assert.doesNotMatch(html, /mongersmint|Book my demo/i);

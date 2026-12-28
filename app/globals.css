@@ -745,7 +745,7 @@
   .odNav a { border-radius: var(--radius-sm); color: var(--foreground); flex: none; font-size: 14px; font-weight: 500; padding: 12px; }
   .odNav a:hover { background: var(--muted); }
   .odNav a:focus-visible { outline-offset: -3px; }
-  #order, #payment, #packing, #shipping, #booking, #history, #status { scroll-margin-top: 114px; }
+  #order, #payment, #shipping, #booking, #history, #status { scroll-margin-top: 114px; }
 
   .odColumns { align-items: start; display: grid; gap: 14px; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); }
   .odColumns > * { min-width: 0; }
@@ -822,7 +822,7 @@
     .odNext > .button { justify-content: center; }
     .odHeader .toolbar > * { flex: 1; }
     .odMenu > summary, .odHeader .button { justify-content: center; }
-    .odHeader .button, .odNext .button, .odShipment .shipmentActions .button, .odStack button, #packing button, .odSide button, .editButton { min-height: 44px; }
+    .odHeader .button, .odNext .button, .odShipment .shipmentActions .button, .odStack button, .odSide button, .editButton { min-height: 44px; }
     .odStack .iconButton { height: 44px; width: 44px; }
     .odShipmentHead small { margin-left: 0; width: 100%; }
   }

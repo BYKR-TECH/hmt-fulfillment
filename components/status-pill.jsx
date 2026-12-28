@@ -3,9 +3,11 @@ const warn = new Set(['new', 'not_paid', 'awaiting_packing', 'pickup_pending', '
 const ok = new Set(['packed', 'booked', 'shipment_booked', 'picked_up', 'in_transit', 'in-transit', 'delivered', 'completed', 'fulfilled', 'paid', 'PAID', 'APPROVED', 'FULFILLED', 'synced', 'synced_from_wix']);
 const info = new Set(['out_for_delivery', 'pending_international', 'pending-international', 'PARTIALLY_FULFILLED']);
 
+const LABELS = { awaiting_packing: 'ready to book' };
+
 export function StatusPill({ value }) {
   danger.add('replacement_required'); danger.add('rto_in_transit');
   const key = value || 'not_set';
   const tone = danger.has(key) ? 'danger' : warn.has(key) ? 'warn' : ok.has(key) ? 'ok' : info.has(key) ? 'info' : 'neutral';
-  return <span className={`pill ${tone}`}>{String(key).replaceAll('_', ' ').replaceAll('-', ' ')}</span>;
+  return <span className={`pill ${tone}`}>{LABELS[key] || String(key).replaceAll('_', ' ').replaceAll('-', ' ')}</span>;
 }
