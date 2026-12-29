@@ -89,6 +89,7 @@ function pickupHarness({ status = 'booked', wix = true, woo = false, syncFails =
       wix: { fulfillmentSyncEnabled: true },
       woocommerce: { shipmentWriteback: { enabled: true }, baseUrl: 'https://wp.example', consumerKey: 'ck', consumerSecret: 'cs' }
     }) },
+    './whatsapp-notifications.js': { sendPickupConfirmationOnce: async () => ({ status: 'sent' }) },
     './data-settings': { getCrmSettings: async () => ({}) },
     './settings': { applyCrmSettingsToConfig: config => config },
     '@/src/shipmentChannelFulfillment.js': {
@@ -125,19 +126,13 @@ function pickupHarness({ status = 'booked', wix = true, woo = false, syncFails =
   return { workspace: () => exports.getPickupWorkspace(), run: () => exports.markShipmentPickedUp('order-1', 'shipment-1'), calls: () => calls, wooCalls: () => wooCalls };
 }
 
-test('manual pickup records collection and fulfills Wix', async () => {
-  const harness = pickupHarness();
+test('pickup of an old Wix order succeeds and messages the customer without Wix', async () => {
+  const harness = pickupHarness({ syncFails: true });
   const result = await harness.run();
   assert.equal(result.ok, true);
   assert.equal(result.shipment.status, 'picked-up');
-  assert.equal(harness.calls(), 1);
-});
-test('Wix failure reports partial success and preserves pickup', async () => {
-  const harness = pickupHarness({ syncFails: true });
-  const result = await harness.run();
-  assert.equal(result.ok, false);
-  assert.equal(result.shipment.status, 'picked-up');
-  assert.match(result.error, /Wix unavailable/);
+  assert.equal(result.whatsapp.status, 'sent');
+  assert.doesNotMatch(result.message, /Wix/);
 });
 test('retry does not regress delivery status', async () => {
   const result = await pickupHarness({ status: 'delivered' }).run();

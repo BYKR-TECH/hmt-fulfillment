@@ -93,11 +93,13 @@ export async function rollbackCancelledShipmentInWix(shipment, config) {
   const deliveredShipment = await findDeliveredShipmentForOrder(orderId);
   if (deliveredShipment && deliveredShipment.waybill !== shipment.waybill) return null;
 
-  const fulfillments = await fetchWixOrderFulfillments(order.wix_order_id, config);
-  const fulfillment = fulfillments.find(item => item.id === order.wix_fulfillment_id);
+  // With Wix closed, the order's own AWB says which shipment the fulfillment belongs to.
+  const trackingNumber = config.wix.fulfillmentSyncEnabled
+    ? (await fetchWixOrderFulfillments(order.wix_order_id, config)).find(item => item.id === order.wix_fulfillment_id)?.trackingInfo?.trackingNumber
+    : order.awb_number || order.shipment_waybill;
   // A replacement shipment may have changed the same Wix fulfillment to a new
   // AWB. Never delete it because an older shipment was later cancelled.
-  if (fulfillment?.trackingInfo?.trackingNumber !== shipment.waybill) return null;
+  if (trackingNumber !== shipment.waybill) return null;
 
   await deleteWixFulfillment(order, order.wix_fulfillment_id, config);
   return updateOrderWixFulfillment(order.id, {

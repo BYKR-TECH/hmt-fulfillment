@@ -18,7 +18,8 @@ export function getConfig() {
       webhookPublicKey: normalizePem(process.env.WIX_WEBHOOK_PUBLIC_KEY || ''),
       webhookSecret: process.env.WIX_WEBHOOK_SECRET || '',
       requestTimeoutMs: positiveNumber(process.env.WIX_REQUEST_TIMEOUT_SECONDS, 30) * 1000,
-      fulfillmentSyncEnabled: process.env.WIX_FULFILLMENT_SYNC_ENABLED !== 'false',
+      // The Wix store is closed. Old Wix orders are fulfilled in Ops only.
+      fulfillmentSyncEnabled: false,
       trackingUrlTemplate:
         process.env.WIX_TRACKING_URL_TEMPLATE ||
         process.env.DELHIVERY_TRACKING_URL_TEMPLATE ||

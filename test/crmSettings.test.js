@@ -101,13 +101,13 @@ test('applies CRM settings onto runtime courier config without replacing secrets
   };
   const settings = mergeCrmSettings([
     { key: 'pickup_defaults', value: { pickupLocation: 'CRM Pickup', sellerGstTin: 'CRMGST', hsnCode: '87141090' } },
-    { key: 'automation_defaults', value: { wixFulfillmentSyncEnabled: true, trackingEnabled: true, trackingIntervalMinutes: 15 } }
+    { key: 'automation_defaults', value: { wixFulfillmentSyncEnabled: true /* saved before Wix closed */, trackingEnabled: true, trackingIntervalMinutes: 15 } }
   ]);
 
   const updated = applyCrmSettingsToConfig(config, settings);
 
   assert.equal(updated.wix.authToken, 'wix-token');
-  assert.equal(updated.wix.fulfillmentSyncEnabled, true);
+  assert.equal(updated.wix.fulfillmentSyncEnabled, false, 'an old saved setting cannot turn Wix writes back on');
   assert.equal(updated.delhivery.token, 'delhivery-token');
   assert.equal(updated.delhivery.pickupLocation, 'CRM Pickup');
   assert.equal(updated.delhivery.trackingEnabled, true);

@@ -24,7 +24,7 @@ export default async function PickupPage({ searchParams }) {
           <h1>Awaiting pickup</h1>
           <p className="muted">
             {`${awaitingCount} booked ${awaitingCount === 1 ? 'shipment' : 'shipments'} the courier hasn’t collected yet.`}
-            Marking one picked up fulfils the order on Wix or WooCommerce; carrier tracking does the same automatically.
+            Marking one picked up fulfils the order; carrier tracking does the same automatically.
           </p>
         </div>
       </header>

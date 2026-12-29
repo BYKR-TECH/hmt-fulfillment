@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { FulfillShipmentButton } from './fulfill-shipment-button';
 import { StatusPill } from './status-pill';
 
 /** Default Delhivery pickup slot: 16:00 Asia/Kolkata. After 16:00 IST, use tomorrow 16:00. */
@@ -42,17 +41,17 @@ function carrierLabel(carrier = '') {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-function wixBadge(shipment) {
+function fulfilmentBadge(shipment) {
   const fulfillment = String(shipment.fulfillment_status || '').toUpperCase();
   const wixStatus = String(shipment.wix_fulfillment_status || '').toLowerCase();
-  if (wixStatus === 'failed') return { label: 'Wix sync failed', tone: 'danger' };
+  if (wixStatus === 'failed') return { label: 'Sync failed', tone: 'danger' };
   if (fulfillment === 'FULFILLED' || wixStatus === 'fulfilled' || wixStatus === 'synced') {
-    return { label: 'Wix fulfilled', tone: 'ok' };
+    return { label: 'Fulfilled', tone: 'ok' };
   }
   if (wixStatus.includes('awaiting') || wixStatus.includes('pending')) {
-    return { label: 'Wix awaiting pickup', tone: 'warn' };
+    return { label: 'Awaiting pickup', tone: 'warn' };
   }
-  return { label: 'Wix not fulfilled', tone: 'muted' };
+  return { label: 'Not fulfilled', tone: 'muted' };
 }
 
 export function PickupWorkspace({ workspace }) {
@@ -214,7 +213,7 @@ function PickupLocationGroup({ group }) {
               <th>AWB</th>
               <th>Warehouse</th>
               <th>Waiting</th>
-              <th>Wix</th>
+              <th>Fulfilment</th>
               <th>Status</th>
               <th>Links</th>
             </tr>
@@ -238,7 +237,7 @@ function PickupLocationGroup({ group }) {
 function PickupShipmentRow({ shipment, showMarkPickup = false, onDone }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const badge = wixBadge(shipment);
+  const badge = fulfilmentBadge(shipment);
 
   async function markPickedUp() {
     setBusy(true);
@@ -292,7 +291,7 @@ function PickupShipmentRow({ shipment, showMarkPickup = false, onDone }) {
             </a>
           ) : null}
           {showMarkPickup ? (
-            <button type="button" className="secondary" onClick={markPickedUp} disabled={busy} title="Record courier pickup and fulfill this order on Wix with tracking.">
+            <button type="button" className="secondary" onClick={markPickedUp} disabled={busy} title="Record courier pickup and send the customer their tracking.">
               {busy ? 'Syncing…' : 'Mark picked up'}
             </button>
           ) : null}
@@ -324,14 +323,14 @@ function ShipmentStatusSection({ title, description, shipments = [], empty, dang
                 <th>AWB</th>
                 <th>Warehouse</th>
                 <th>Live status</th>
-                <th>Wix</th>
+                <th>Fulfilment</th>
                 <th>Last update</th>
                 <th>Links</th>
               </tr>
             </thead>
             <tbody>
               {shipments.map(shipment => {
-                const badge = wixBadge(shipment);
+                const badge = fulfilmentBadge(shipment);
                 return (
                   <tr key={shipment.id}>
                     <td>
@@ -358,7 +357,6 @@ function ShipmentStatusSection({ title, description, shipments = [], empty, dang
                     <td>
                       <div className="toolbar" style={{ gap: '0.35rem' }}>
                         <Link href={`/orders/${shipment.order_id}`}>Order</Link>
-                        {shipment.orders?.wix_order_id && badge.tone !== 'ok' && !danger ? <FulfillShipmentButton orderId={shipment.order_id} shipment={shipment} /> : null}
                         {shipment.tracking_url ? (
                           <a href={shipment.tracking_url} target="_blank" rel="noreferrer">
                             Track
