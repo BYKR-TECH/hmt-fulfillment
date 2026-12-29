@@ -91,8 +91,8 @@ These options must be visible on the order detail page, saved without changing s
 
 ## Booked shipments awaiting pickup
 
-1. Book an outbound shipment (Delhivery, FedEx, or manual carrier) with an AWB. It appears in **Awaiting Pickup**, with a **Mark picked up** button. Booking itself must not fulfill Wix.
-2. After courier collection, select **Mark picked up**. The shipment moves to **Already picked up** and a linked Wix order receives fulfillment and tracking.
-3. If Wix fulfillment fails or is disabled, pickup remains recorded. Under **Already picked up**, use **Mark fulfilled on Wix** after fixing the problem. A retry must not move an in-transit or delivered shipment back to picked up.
-4. Orders without a Wix link can be marked picked up without sending anything to Wix.
-5. Reverse shipments, incomplete bookings, cancelled shipments, and shipments without an AWB must not appear in the awaiting queue. Carrier tracking updates must never create Wix fulfillments automatically.
+1. Book an outbound shipment (Delhivery, FedEx, or manual carrier) with an AWB. It appears in **Awaiting Pickup**, with a **Mark picked up** button. Booking itself must not mark the order fulfilled.
+2. After courier collection, select **Mark picked up**. The shipment moves to **Already picked up** the order is recorded as fulfilled, and the customer gets the WhatsApp pickup message when it is enabled. This includes old Wix orders.
+3. Marking the same shipment again must not move an in-transit or delivered shipment back to picked up.
+4. Nothing is sent to Wix for any order; the Wix store is closed.
+5. Reverse shipments, incomplete bookings, cancelled shipments, and shipments without an AWB must not appear in the awaiting queue.

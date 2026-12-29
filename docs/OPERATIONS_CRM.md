@@ -45,7 +45,7 @@ Pages:
 - `/orders`: all orders through stable 50-row pagination, search and source/status filters, products and payment/fulfillment/shipment details, full shipping and billing addresses, buyer GSTIN/tax ID, recorded tax and item HSN, invoice links, manual creation. Missing source fields are explicitly marked as not provided. Operator-edited fields take precedence over raw source fallbacks.
 - `/orders/[id]`: editable order, timeline, shipment, Chatwoot actions
 - `/shipments`: shipment booking queue
-- `/pickup`: booked outbound shipments awaiting pickup; Mark picked up records collection and sends Wix fulfillment. If Wix fails, retry fulfillment under Already picked up.
+- `/pickup`: booked outbound shipments awaiting pickup; Mark picked up records collection and fulfillment in Ops. Nothing is sent to Wix.
 - `/integration-errors`: failed sync/webhook/API page
 - `/settings`: roles, courier, auth, integration readiness
 - `/login`: Supabase email/password sign-in
@@ -68,7 +68,7 @@ Wix:
 
 - Pull paid orders and upsert `customers`, `customer_addresses`, `orders`, `order_items`.
 - Preserve `wix_order_id`, `external_order_id`, raw payload versions, fulfillment status.
-- After shipment booking, push AWB/tracking details back to Wix.
+- The Wix store is closed. Old orders stay in Ops and nothing is written back to Wix.
 - Store failures in `integration_errors`.
 
 Couriers:

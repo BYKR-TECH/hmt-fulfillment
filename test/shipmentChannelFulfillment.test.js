@@ -258,3 +258,29 @@ test('idempotent Wix skip when already fulfilled for same AWB', async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+for (const status of ['picked-up', 'in-transit']) {
+  test(`with Wix closed, ${status} is recorded in Ops only and the customer is told`, async t => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role';
+    t.after(() => { delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY; });
+    const patches = [];
+    t.mock.method(globalThis, 'fetch', async (url, options = {}) => {
+      assert.doesNotMatch(String(url), /wixapis/);
+      if (options.method === 'PATCH') { patches.push(JSON.parse(options.body)); return jsonResponse([{ id: 'o1' }]); }
+      throw new Error(`Unexpected ${options.method} ${url}`);
+    });
+    const result = await fulfillChannelsForTrackingStatusChange(
+      { id: 's1', order_id: 'o1', waybill: 'NEW-AWB', status },
+      baseConfig({ wix: { fulfillmentSyncEnabled: false } }),
+      {
+        findOrderById: async () => ({ id: 'o1', wix_order_id: 'w1', wix_fulfillment_status: 'fulfilled', wix_fulfillment_id: 'f1', awb_number: 'OLD-AWB' }),
+        sendPickupConfirmation: async () => ({ status: 'sent' })
+      }
+    );
+    assert.equal(patches.length, 1);
+    assert.equal(patches[0].fulfillment_status, 'FULFILLED');
+    assert.equal(patches[0].wix_fulfillment_id, 'f1');
+    assert.equal(result.whatsapp.status, 'sent');
+  });
+}

@@ -190,10 +190,6 @@ export function CrmSettingsForm({ settings, supabaseConfigured }) {
         <div className="panelHeader"><h2>Automation</h2></div>
         <div className="panelBody formGrid">
           <label className="checkItem">
-            <input type="checkbox" name="wix_fulfillment_sync_enabled" defaultChecked={automation.wixFulfillmentSyncEnabled} />
-            <span>Update Wix fulfillment after booking</span>
-          </label>
-          <label className="checkItem">
             <input type="checkbox" name="tracking_enabled" defaultChecked={automation.trackingEnabled} />
             <span>Enable Delhivery tracking polling</span>
           </label>

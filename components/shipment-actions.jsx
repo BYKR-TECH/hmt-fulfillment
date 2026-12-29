@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { FulfillShipmentButton } from './fulfill-shipment-button';
 import { defaultPickupWindow } from './pickup-location-groups';
 import { canCancelShiprocket } from '@/lib/crm/shiprocket-cancellation.js';
 
@@ -50,5 +49,5 @@ export function ShipmentActions({ orderId, shipment }) {
     await send('send-shipment-confirmation', { method: 'POST' }, 'WhatsApp request finished.');
   }
 
-  return <div className="shipmentActions"><FulfillShipmentButton orderId={orderId} shipment={shipment} />{canSendWhatsApp ? <button type="button" className="button secondary" onClick={sendWhatsApp} disabled={busy}>{busy ? 'Working…' : 'Send WhatsApp update'}</button> : null}{canRaisePickup ? <button type="button" className="button secondary" onClick={raisePickup} disabled={busy}>{busy ? 'Working…' : 'Raise pickup'}</button> : null}{canCancel ? <button type="button" className="button danger" onClick={cancel} disabled={busy}>{busy ? 'Working…' : 'Cancel shipment'}</button> : null}<small role="status">{message}</small></div>;
+  return <div className="shipmentActions">{canSendWhatsApp ? <button type="button" className="button secondary" onClick={sendWhatsApp} disabled={busy}>{busy ? 'Working…' : 'Send WhatsApp update'}</button> : null}{canRaisePickup ? <button type="button" className="button secondary" onClick={raisePickup} disabled={busy}>{busy ? 'Working…' : 'Raise pickup'}</button> : null}{canCancel ? <button type="button" className="button danger" onClick={cancel} disabled={busy}>{busy ? 'Working…' : 'Cancel shipment'}</button> : null}<small role="status">{message}</small></div>;
 }

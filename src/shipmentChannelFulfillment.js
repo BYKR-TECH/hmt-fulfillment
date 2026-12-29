@@ -1,9 +1,9 @@
 /**
  * Shared Ops channel fulfill on pickup (manual Mark picked up OR carrier tracking ≥ picked-up).
- * Wix: create/update fulfillment with tracking (same as fulfillManualShipmentInWix).
+ * Wix orders: the store is closed, so fulfillment is recorded in Ops without calling Wix.
  * Woo: meta-only write-back with shipment status picked_up (feature-flagged, soft-fail).
  */
-import { findOrderById } from './store.js';
+import { findOrderById, updateOrderWixFulfillment } from './store.js';
 import { fulfillManualShipmentInWix, isPickedUpOrLater } from './wixShipmentSync.js';
 import { isWooCommerceOrder, writeWooShipmentOnPickedUp } from './wooShipmentSync.js';
 
@@ -45,6 +45,18 @@ export async function fulfillShipmentChannelsOnPickup(order, shipment, config, o
   if (order?.wix_order_id) {
     if (config?.wix?.fulfillmentSyncEnabled === false) {
       result.wix = { skipped: true, reason: 'wix-disabled' };
+      try {
+        await updateOrderWixFulfillment(order.id, {
+          status: 'fulfilled',
+          fulfillmentId: order.wix_fulfillment_id,
+          fulfillmentStatus: 'FULFILLED',
+          syncedAt: order.wix_fulfillment_synced_at,
+          error: null
+        });
+      } catch (error) {
+        // The pickup itself is already saved; still notify the customer.
+        console.error(`[channel-fulfill] Could not record fulfillment for order ${order.id}: ${error.message}`);
+      }
     } else if (shouldSkipWixFulfillment(order, shipment)) {
       result.wix = { skipped: true, reason: 'already-fulfilled' };
     } else {
