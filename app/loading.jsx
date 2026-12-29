@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { cn } from '@/lib/utils';
 import { AppHeader } from '@/components/app-header';
+import { AppSidebarLoading } from '@/components/app-sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Sidebar,
@@ -20,40 +21,42 @@ const rowWidths = [72, 58, 84, 64, 76, 52];
 /**
  * Route-level skeleton. Mirrors AppShell (sidebar, header, page header, stat strip, list)
  * so navigation feels instant instead of flashing an unstyled "Loading" page. Nav items are
- * placeholders because permissions are only known once the profile loads.
+ * placeholders on the first load only; after that the real menu stays usable.
  */
 export default async function Loading() {
   const jar = await cookies();
   return (
     <SidebarProvider defaultOpen={jar.get('sidebar_state')?.value !== 'false'}>
-      <Sidebar className="*:data-[slot=sidebar-inner]:bg-background" collapsible="icon" variant="sidebar">
-        <SidebarHeader className="h-14 justify-center border-b px-2">
-          <div className="flex h-10 items-center gap-2 px-2">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary font-semibold text-[10px] text-primary-foreground tracking-tight">
-              HMT
+      <AppSidebarLoading>
+        <Sidebar className="*:data-[slot=sidebar-inner]:bg-background" collapsible="icon" variant="sidebar">
+          <SidebarHeader className="h-14 justify-center border-b px-2">
+            <div className="flex h-10 items-center gap-2 px-2">
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary font-semibold text-[10px] text-primary-foreground tracking-tight">
+                HMT
+              </div>
+              <div className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
+                <span className="truncate font-medium text-sm">Hold My Throttle</span>
+                <span className="truncate text-muted-foreground text-xs">Operations</span>
+              </div>
             </div>
-            <div className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="truncate font-medium text-sm">Hold My Throttle</span>
-              <span className="truncate text-muted-foreground text-xs">Operations</span>
-            </div>
-          </div>
-        </SidebarHeader>
-        <SidebarContent>
-          {navWidths.map((group, groupIndex) => (
-            <SidebarGroup key={groupIndex}>
-              {groupIndex ? <Skeleton className="mx-2 mb-2 h-3 w-16 group-data-[collapsible=icon]:hidden" /> : null}
-              <SidebarMenu>
-                {group.map((width, index) => (
-                  <SidebarMenuItem key={index} className="flex h-8 items-center gap-2 px-2">
-                    <Skeleton className="size-4 shrink-0" />
-                    <Skeleton className="h-3.5 group-data-[collapsible=icon]:hidden" style={{ width: `${width}%` }} />
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
-          ))}
-        </SidebarContent>
-      </Sidebar>
+          </SidebarHeader>
+          <SidebarContent>
+            {navWidths.map((group, groupIndex) => (
+              <SidebarGroup key={groupIndex}>
+                {groupIndex ? <Skeleton className="mx-2 mb-2 h-3 w-16 group-data-[collapsible=icon]:hidden" /> : null}
+                <SidebarMenu>
+                  {group.map((width, index) => (
+                    <SidebarMenuItem key={index} className="flex h-8 items-center gap-2 px-2">
+                      <Skeleton className="size-4 shrink-0" />
+                      <Skeleton className="h-3.5 group-data-[collapsible=icon]:hidden" style={{ width: `${width}%` }} />
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroup>
+            ))}
+          </SidebarContent>
+        </Sidebar>
+      </AppSidebarLoading>
       <SidebarInset className="min-w-0">
         <AppHeader user={null} />
         <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6" aria-busy="true" aria-live="polite">
