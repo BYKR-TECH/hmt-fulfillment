@@ -682,35 +682,6 @@
     .orderStatusFields { grid-template-columns: 1fr; }
   }
 
-  /* ---------- Label printer ---------- */
-  .pdfPrintDock {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 11px 0 0 11px;
-    box-shadow: 0 10px 32px rgb(0 0 0 / 0.08);
-    display: grid;
-    gap: 10px;
-    padding: 13px;
-    position: fixed;
-    right: 0;
-    top: 34%;
-    width: 220px;
-    z-index: 20;
-  }
-
-  .pdfPrintDock.embedded { border: 0; border-radius: 0; box-shadow: none; max-width: 420px; padding: 0; position: static; width: 100%; }
-  .printUploadPanel { max-width: 560px; }
-
-  .pdfPrintDockTitle { align-items: center; display: flex; gap: 8px; }
-  .pdfPrintDockTitle strong, .pdfPrintDockTitle span { display: block; }
-  .pdfPrintDockTitle strong { font-size: 13px; }
-  .pdfPrintDockTitle span, .pdfPrintDock small { font-size: 11px; }
-  .pdfPrintDock form { display: grid; gap: 8px; }
-  .pdfPrintDock button { justify-content: center; width: 100%; }
-  .pdfUpload { align-items: center; border: 1px dashed var(--border); border-radius: 7px; cursor: pointer; display: flex; font-size: 12px; gap: 7px; min-height: 38px; overflow: hidden; padding: 8px; }
-  .pdfUpload span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pdfUpload input { display: none; }
-
   /* Order detail page */
   .odHeader { flex-wrap: wrap; }
   .odHeader .muted { margin-bottom: 0; }

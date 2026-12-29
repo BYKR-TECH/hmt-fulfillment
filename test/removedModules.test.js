@@ -26,11 +26,11 @@ function loadData(db) {
 
 test('retired pages and routes are gone and not linked from navigation', () => {
   const nav = readFileSync(at('components/app-shared.jsx'), 'utf8');
-  for (const page of ['finance', 'installation', 'feedback', 'packing']) {
+  for (const page of ['finance', 'installation', 'feedback', 'packing', 'print']) {
     assert.equal(existsSync(at(`app/${page}/page.jsx`)), false);
     assert.ok(!nav.includes(`"/${page}"`));
   }
-  for (const route of ['app/api/finance', 'app/api/integrations/amazon', 'app/api/crm/orders/[id]/communication', 'app/api/crm/orders/[id]/packing', 'components/packing-form.jsx', 'src/server.js', 'public']) {
+  for (const route of ['app/api/finance', 'app/api/integrations/amazon', 'app/api/crm/orders/[id]/communication', 'app/api/crm/orders/[id]/packing', 'components/packing-form.jsx', 'app/api/crm/print', 'app/api/crm/shipments/[id]/print', 'lib/crm/label-printer.js', 'src/server.js', 'public']) {
     assert.equal(existsSync(at(route)), false, `${route} should be removed`);
   }
 });
@@ -39,6 +39,13 @@ test('finance permissions and finance-only roles are gone', () => {
   assert.ok(!PERMISSION_GROUPS.some(([key]) => key === 'finance'));
   assert.ok(!Object.values(ROLE_TEMPLATES).flat().some(permission => permission.startsWith('finance.')));
   assert.deepEqual(Object.keys(ROLE_TEMPLATES), ['admin', 'operations_manager', 'packing_operator', 'support_operator', 'viewer']);
+});
+
+test('label printing is gone but courier label files stay', () => {
+  assert.ok(!PERMISSION_GROUPS.some(([key]) => key === 'printing'));
+  assert.ok(!Object.values(ROLE_TEMPLATES).flat().some(permission => permission.startsWith('printing.')));
+  assert.ok(existsSync(at('app/api/crm/shipments/[id]/label-file/route.js')));
+  assert.ok(existsSync(at('app/api/crm/orders/[id]/shipping-label/route.js')));
 });
 
 test('installation and feedback queues are no longer selectable order statuses', () => {

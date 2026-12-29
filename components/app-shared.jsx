@@ -6,7 +6,6 @@ import {
 	History,
 	LayoutGrid,
 	PackageCheck,
-	Printer,
 	Settings,
 	ShoppingCart,
 	Truck,
@@ -25,7 +24,6 @@ export const navGroups = [
 			{ title: "Need it sooner", path: "/urgent-delivery", icon: Clock },
 			{ title: "Book shipments", path: "/shipments", icon: Truck },
 			{ title: "Awaiting pickup", path: "/pickup", icon: PackageCheck },
-			{ title: "Print labels", path: "/print", icon: Printer },
 		],
 	},
 	{
