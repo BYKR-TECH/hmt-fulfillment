@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -15,9 +16,21 @@ import {
 import { footerNavLinks, isActivePath, navGroups } from "@/components/app-shared";
 import { NavGroup } from "@/components/nav-group";
 
+// The menu last shown in this browser tab. Only written in an effect, so the server
+// never shares one operator's menu with another.
+let lastAllowedPaths = null;
+
+/** Loading menu: the real links once they are known, so navigation never goes dead. */
+export function AppSidebarLoading({ children }) {
+	return lastAllowedPaths ? <AppSidebar allowedPaths={lastAllowedPaths} /> : children;
+}
+
 /** `allowedPaths` comes from the server so operators only see pages they can open. */
 export function AppSidebar({ allowedPaths }) {
 	const pathname = usePathname();
+	useEffect(() => {
+		lastAllowedPaths = allowedPaths;
+	}, [allowedPaths]);
 	const allowed = new Set(allowedPaths);
 	const groups = navGroups
 		.map((group) => ({ ...group, items: group.items.filter((item) => allowed.has(item.path)) }))
