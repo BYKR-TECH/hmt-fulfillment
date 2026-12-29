@@ -1,5 +1,6 @@
 import {
 	AlertTriangle,
+	Archive,
 	ClipboardList,
 	Clock,
 	Cog,
@@ -30,6 +31,7 @@ export const navGroups = [
 		label: "Customers",
 		items: [
 			{ title: "Abandoned carts", path: "/abandoned-carts", icon: ShoppingCart },
+			{ title: "Wix orders", path: "/wix-orders", icon: Archive },
 		],
 	},
 	{
@@ -65,7 +67,7 @@ export function breadcrumbFor(pathname = "/") {
 		.sort((a, b) => b.path.length - a.path.length)[0];
 	if (!section) return [];
 	if (pathname === section.path) return [section];
-	const detail = section.path === "/orders" ? "Order detail" : section.path === "/abandoned-carts" ? "Lead" : "Detail";
+	const detail = section.path === "/orders" || section.path === "/wix-orders" ? "Order detail" : section.path === "/abandoned-carts" ? "Lead" : "Detail";
 	return [section, { title: detail, path: pathname }];
 }
 

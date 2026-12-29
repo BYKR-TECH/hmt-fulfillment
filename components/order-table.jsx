@@ -52,11 +52,11 @@ export function OrderFilters({ query = '', status = '', source = '', action = '/
 const SOURCE_LABELS = { wix: 'Wix', woocommerce: 'WooCommerce', manual: 'Manual' };
 const PAID = new Set(['PAID', 'APPROVED', 'paid', 'approved']);
 
-function orderDate(value) {
-  return value ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
+function orderDate(value, showYear) {
+  return value ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(showYear ? { year: 'numeric' } : {}) }) : '';
 }
 
-export function OrderTable({ orders, showQuickBook = false }) {
+export function OrderTable({ orders, showQuickBook = false, basePath = '/orders', showYear = false }) {
   const columns = showQuickBook ? 7 : 6;
   return (
     <Table className="min-w-[860px]">
@@ -82,11 +82,11 @@ export function OrderTable({ orders, showQuickBook = false }) {
           return (
             <TableRow key={order.id} className="align-top">
               <TableCell className="ps-6">
-                <Link className="font-medium hover:underline" href={`/orders/${order.id}`} prefetch={false}>
+                <Link className="font-medium hover:underline" href={`${basePath}/${order.id}`} prefetch={false}>
                   {order.order_number || order.external_order_id}
                 </Link>
                 <p className="text-muted-foreground text-xs">
-                  {[SOURCE_LABELS[order.source] || order.source, orderDate(order.order_date)].filter(Boolean).join(' · ')}
+                  {[SOURCE_LABELS[order.source] || order.source, orderDate(order.order_date, showYear)].filter(Boolean).join(' · ')}
                 </p>
                 {isUrgentDeliveryOrder(order) ? (
                   <Badge variant="destructive" className="mt-1" title="Customer asked in Chatwoot for faster delivery">Needs it sooner</Badge>

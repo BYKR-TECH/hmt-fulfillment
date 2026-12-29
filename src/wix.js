@@ -71,6 +71,40 @@ export async function fetchWixOrderFulfillments(orderId, config) {
   return body.orderWithFulfillments?.fulfillments || body.fulfillments || [];
 }
 
+/** Payments, refunds and fulfillments for many orders at once; far fewer calls than one per order. */
+export async function fetchWixOrderRecords(orderIds, config) {
+  const read = async path => {
+    const controller = createTimeoutController(config);
+    try {
+      const response = await fetch(`https://www.wixapis.com${path}`, {
+        method: 'POST',
+        headers: wixHeaders(config),
+        body: JSON.stringify({ orderIds }),
+        signal: controller.signal
+      });
+      const body = await safeJson(response);
+      if (!response.ok) throw new Error(`Wix ${path} failed (${response.status}).`);
+      return body;
+    } finally {
+      controller.clear();
+    }
+  };
+  const [transactions, fulfillments] = await Promise.all([
+    read('/ecom/v1/payments/list-by-ids'),
+    read('/ecom/v1/fulfillments/list-by-ids')
+  ]);
+  const paymentsById = new Map((transactions.orderTransactions || []).map(item => [item.orderId, item]));
+  const fulfillmentsById = new Map((fulfillments.ordersWithFulfillments || []).map(item => [item.orderId, item]));
+  return new Map(orderIds.map(id => {
+    if (!paymentsById.has(id) || !fulfillmentsById.has(id)) throw new Error(`Wix returned no records for order ${id}.`);
+    return [id, {
+      payments: paymentsById.get(id).payments || [],
+      refunds: paymentsById.get(id).refunds || [],
+      fulfillments: fulfillmentsById.get(id).fulfillments || []
+    }];
+  }));
+}
+
 export async function searchWixOrders(options = {}, config) {
   if (!config.wix.authToken) {
     throw new Error('WIX_AUTH_TOKEN is required to pull Wix orders.');
