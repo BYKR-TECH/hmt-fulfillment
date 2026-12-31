@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
-import { isAuthRequired, isAutomationAuthBypassAllowed, isLocalAuthBypassAllowed, isPublicRoute, isSupabaseGatewayRoute, isWooIngestAuthBypassAllowed } from './lib/auth-guard.js';
+import { isAuthRequired, isAutomationAuthBypassAllowed, isLocalAuthBypassAllowed, isPublicRoute, isSupabaseGatewayRoute, isTicketIntakeAuthBypassAllowed, isWooIngestAuthBypassAllowed } from './lib/auth-guard.js';
 import { hasPermission, permissionForPath } from './lib/access-control.js';
 import { createServiceClient, createServerAuthConfig } from './lib/supabase/server.js';
 import { SUPABASE_AUTH_COOKIE_OPTIONS } from './lib/supabase/auth-config.js';
@@ -14,7 +14,7 @@ export async function proxy(request) {
   const authRequired = isAuthRequired();
   const { url, anonKey } = createServerAuthConfig();
 
-  if (!authRequired || isPublicRoute(request) || isLocalAuthBypassAllowed(request) || isAutomationAuthBypassAllowed(request) || isWooIngestAuthBypassAllowed(request) || request.nextUrl.pathname.startsWith('/login') || request.nextUrl.pathname.startsWith('/forgot-password') || request.nextUrl.pathname.startsWith('/reset-password')) return NextResponse.next();
+  if (!authRequired || isPublicRoute(request) || isLocalAuthBypassAllowed(request) || isAutomationAuthBypassAllowed(request) || isWooIngestAuthBypassAllowed(request) || isTicketIntakeAuthBypassAllowed(request) || request.nextUrl.pathname.startsWith('/login') || request.nextUrl.pathname.startsWith('/forgot-password') || request.nextUrl.pathname.startsWith('/reset-password')) return NextResponse.next();
 
   if (!url || !anonKey) {
     if (request.nextUrl.pathname.startsWith('/login')) return NextResponse.next();

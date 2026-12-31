@@ -11,6 +11,8 @@ import { StatusPill } from '@/components/status-pill';
 import { CopyButton } from '@/components/copy-button';
 import { Disclosure } from '@/components/disclosure';
 import { formatCurrency, getOrder, shipmentFailureReason } from '@/lib/crm/data';
+import { isClosed, labelFor, nextTicketAction, TICKET_STATUSES } from '@/lib/crm/ticket-rules';
+import { ticketsForOrder } from '@/lib/crm/tickets';
 import { getCrmSettings } from '@/lib/crm/data-settings';
 import { activeOutboundShipment, historyChange, isPaidOrder, nextOrderStep, paidAmount } from '@/lib/crm/order-page';
 
@@ -22,6 +24,7 @@ export default async function OrderDetailPage({ params, searchParams }) {
   const [detail, crmSettings] = await Promise.all([getOrder(id), getCrmSettings()]);
   if (!detail) notFound();
   const { order } = detail;
+  const tickets = await ticketsForOrder(order.id);
   const chatwootUrl = order.chatwoot_conversation_id
     ? `${process.env.CHATWOOT_BASE_URL || 'https://app.chatwoot.com'}/app/accounts/${process.env.CHATWOOT_ACCOUNT_ID || ''}/conversations/${order.chatwoot_conversation_id}`
     : '';
@@ -201,6 +204,20 @@ export default async function OrderDetailPage({ params, searchParams }) {
         </section>
         <div className="odSide" id="status">
           <OrderStatusControl order={order} />
+          {tickets ? (
+            <section className="panel" aria-labelledby="tickets-heading">
+              <div className="panelHeader"><h2 id="tickets-heading">Tickets</h2><Link className="button secondary" href={`/tickets/new?order=${order.id}`} prefetch={false}>New ticket</Link></div>
+              <div className="panelBody detailList">
+                {tickets.map(ticket => (
+                  <div className="detailRow" key={ticket.id}>
+                    <strong><Link href={`/tickets/${ticket.id}`} prefetch={false}>#{ticket.ticket_number} · {ticket.issue}</Link></strong>
+                    <small>{labelFor(TICKET_STATUSES, ticket.status)}{isClosed(ticket) ? '' : ` · ${nextTicketAction(ticket).label}`}</small>
+                  </div>
+                ))}
+                {tickets.length ? null : <p className="muted odFlush">No tickets for this order.</p>}
+              </div>
+            </section>
+          ) : null}
           {detail.notes?.length ? (
             <section className="panel" aria-labelledby="notes-heading">
               <div className="panelHeader"><h2 id="notes-heading">Notes</h2></div>
