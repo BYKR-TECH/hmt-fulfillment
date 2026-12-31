@@ -275,6 +275,16 @@
   .orderTotals { margin-left: auto; max-width: 320px; }
   .orderTotals > div:last-child dt, .orderTotals > div:last-child dd { color: var(--foreground); font-weight: 600; }
 
+  /* ---------- Tickets ---------- */
+  .pill.ticketPill { text-transform: none; }
+  .formGrid select:disabled { background: var(--muted); cursor: not-allowed; opacity: 1; }
+  .ticketIssue { max-width: 280px; overflow-wrap: anywhere; }
+  .ticketIssueText { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .ticketShipments { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+  .ticketShipments li { align-items: center; display: flex; flex-wrap: wrap; font-size: 14px; gap: 6px 14px; }
+  .ticketShipments a { color: var(--primary); font-weight: 500; }
+  .ticketDetails > summary { cursor: pointer; font-size: 14px; font-weight: 500; padding: 16px 24px; }
+
   /* ---------- Feature styles ---------- */
   .shiprocketQuotes { border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
   .shiprocketQuote { display: flex !important; align-items: center; gap: 10px; border: 1px solid var(--border); padding: 12px; border-radius: 8px; cursor: pointer; }

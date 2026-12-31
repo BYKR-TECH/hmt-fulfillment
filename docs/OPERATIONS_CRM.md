@@ -19,6 +19,7 @@ Core tables:
 - `integrations`: provider configs/status.
 - `integration_errors`: visible sync/webhook/API failures.
 - `courier_accounts`: courier account and pickup configuration.
+- `support_tickets`, `support_ticket_events`: technical issues with their replacement and return, plus notes, calls and history. Readable only by the Ops server.
 
 RLS is enabled on CRM tables. `authenticated` receives explicit grants because new Supabase projects may not expose public tables to the Data API automatically. The app uses server-side service role access for API routes; browser access should use Supabase Auth sessions with `AUTH_REQUIRED=true`.
 
@@ -31,6 +32,10 @@ CRM API routes:
 - `GET /api/crm/orders/:id`
 - `PATCH /api/crm/orders/:id`
 - `POST /api/crm/orders/:id/shipment`
+- `POST /api/crm/tickets`
+- `PATCH /api/crm/tickets/:id`
+- `POST /api/crm/tickets/:id/notes`
+- `POST /api/integrations/chatwoot/tickets` (bot service only, `Authorization: Bearer OPS_TICKET_INTAKE_SECRET`)
 
 Integration-ready routes:
 
@@ -45,6 +50,7 @@ Pages:
 - `/orders`: all orders through stable 50-row pagination, search and source/status filters, products and payment/fulfillment/shipment details, full shipping and billing addresses, buyer GSTIN/tax ID, recorded tax and item HSN, invoice links, manual creation. Missing source fields are explicitly marked as not provided. Operator-edited fields take precedence over raw source fallbacks.
 - `/orders/[id]`: editable order, timeline, shipment, Chatwoot actions
 - `/shipments`: shipment booking queue
+- `/tickets`, `/tickets/new`, `/tickets/[id]`: technical issues, replacements and returns. When a ticket's AWB belongs to a shipment in Ops, its status follows the courier. A ticket cannot close while a replacement or return is still pending or booked, or without a cause and fix.
 - `/pickup`: booked outbound shipments awaiting pickup; Mark picked up records collection and fulfillment in Ops. Nothing is sent to Wix.
 - `/integration-errors`: failed sync/webhook/API page
 - `/settings`: roles, courier, auth, integration readiness
@@ -141,6 +147,11 @@ merging a release that uses them.
 7. Configure order sync cron or scheduled Vercel function.
 8. Configure courier webhook URLs to `/api/webhooks/couriers/:courier`.
 
+## Tickets setup
+
+1. Back up the database, then apply `supabase/migrations/20261231090000_support_tickets.sql` before merging the release.
+2. To bring in the old returns sheet, save it as tab-separated text outside the repository. Run `node --env-file=<env> scripts/import-returns-sheet.js <file>` to preview, then add `--apply`. Rows already imported are skipped.
+
 ## Roadmap
 
 - Add signed Supabase Storage upload widgets.
@@ -149,3 +160,16 @@ merging a release that uses them.
 - Add bulk order import reconciliation screen.
 - Add SLA alerts for stuck statuses.
 - Add analytics exports for shipment cost and courier SLA.
+
+## Automatic tickets from Chatwoot
+
+The bot service checks customer messages from every inbox its account webhook covers and sends technical issues to Ops. Ops then:
+
+- joins the customer's open ticket, reopens one closed in the last 14 days for the same issue type, or creates a new one;
+- links the paid order by the number the customer gave, otherwise their newest paid order;
+- marks the ticket **Needs checking** when the chat cannot be matched to a paid order;
+- sets the priority from the issue type, and never lowers it.
+
+Agents can add the `technical-issue` label in Chatwoot to raise a ticket by hand; the automation run picks it up. Set a wrong ticket to **Not an issue**.
+
+To switch it on: apply the tickets migration, set the same `OPS_TICKET_INTAKE_SECRET` in Ops and the bot, then set `OPS_BASE_URL` and `TICKET_DETECTION_ENABLED=true` in the bot.

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AlertTriangle, MapPin, PackageCheck, RotateCcw, Search, TruckIcon } from 'lucide-react';
+import { AlertTriangle, MapPin, PackageCheck, RotateCcw, Search, Ticket, TruckIcon } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
 import { DeliveryProgress } from '@/components/dashboard/delivery-progress';
 import { NeedsAttention } from '@/components/dashboard/needs-attention';
@@ -8,11 +8,13 @@ import { QueueStats } from '@/components/dashboard/queue-stats';
 import { RecentOrders } from '@/components/dashboard/recent-orders';
 import { RevenueChart } from '@/components/dashboard/revenue-chart';
 import { getDashboardSummary, listOrders } from '@/lib/crm/data';
+import { openTicketCounts } from '@/lib/crm/tickets';
 
 export default async function DashboardPage() {
-  const [summary, orders] = await Promise.all([
+  const [summary, orders, tickets] = await Promise.all([
     getDashboardSummary(),
-    listOrders({ limit: 8 })
+    listOrders({ limit: 8 }),
+    openTicketCounts()
   ]);
 
   const queues = [
@@ -23,6 +25,8 @@ export default async function DashboardPage() {
   ];
 
   const exceptions = [
+    { label: 'Urgent tickets', hint: 'Safety or bike not usable', count: tickets?.urgent || 0, href: '/tickets?priority=urgent', icon: AlertTriangle },
+    { label: 'Open tickets', hint: 'Technical issues being worked on', count: tickets?.open || 0, href: '/tickets', icon: Ticket },
     { label: 'Open issues', hint: 'Customer reported a problem', count: summary.openIssues, href: '/orders?status=issue_reported', icon: AlertTriangle },
     { label: 'Failed deliveries', hint: 'Courier could not deliver', count: summary.failedPickups, href: '/shipments?tab=all&status=failed_delivery', icon: TruckIcon },
     { label: 'Returns (RTO)', hint: 'On the way back to the warehouse', count: summary.rtoCount, href: '/orders?status=rto', icon: RotateCcw }

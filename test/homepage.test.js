@@ -26,6 +26,7 @@ async function renderHomepage({ orders = [], withTrend = true } = {}) {
     '@/components/dashboard/recent-orders': { RecentOrders: ({ orders }) => React.createElement('section', null, orders.map(order => React.createElement('span', { key: order.id }, order.order_number))) },
     '@/components/dashboard/needs-attention': { NeedsAttention: ({ items }) => items.map(item => React.createElement('a', { key: item.label, href: item.href }, `${item.label}=${item.count}`)) },
     '@/components/dashboard/delivery-progress': { DeliveryProgress: ({ items }) => items.map(item => React.createElement('p', { key: item.label }, `${item.label}=${item.value}`)) },
+    '@/lib/crm/tickets': { openTicketCounts: async () => ({ open: 6, urgent: 2 }) },
     '@/lib/crm/data': {
       getDashboardSummary: async () => summary,
       listOrders: async options => { assert.deepEqual(JSON.parse(JSON.stringify(options)), { limit: 8 }); return orders; }
@@ -47,6 +48,8 @@ test('home route renders the operations dashboard and operational links', async 
   for (const text of ['Operations command center', 'Shipments to book', 'Pickup pending', 'Open issues', 'TEST-10587']) assert.ok(html.includes(text), `Missing ${text}`);
   assert.doesNotMatch(html, /pack/i);
   assert.match(html, /Shipments to book<\/span><strong>5<\/strong>/);
+  assert.match(html, /href="\/tickets\?priority=urgent">Urgent tickets=2/);
+  assert.match(html, /href="\/tickets">Open tickets=6/);
   assert.match(html, /Failed deliveries=2/);
   assert.match(html, /Returns \(RTO\)=1/);
   assert.match(html, /Delivered today=3/);

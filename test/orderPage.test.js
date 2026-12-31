@@ -113,10 +113,14 @@ test('the full order page renders a live-shaped order with linked note records',
     '@/components/disclosure': load('../components/disclosure.jsx', {}),
     '@/lib/crm/data': data,
     '@/lib/crm/data-settings': { getCrmSettings: async () => ({ shipment_defaults: { domestic: {} }, pickup_defaults: {} }) },
-    '@/lib/crm/order-page': orderPage
+    '@/lib/crm/order-page': orderPage,
+    '@/lib/crm/ticket-rules': await import('../lib/crm/ticket-rules.js'),
+    '@/lib/crm/tickets': { ticketsForOrder: async () => [{ id: 't1', ticket_number: 4, issue: 'Boot loop', status: 'in_progress', replacement_status: 'pending', return_status: 'delivered' }] }
   });
   const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ id: 'o1' }), searchParams: Promise.resolve({}) }));
   assert.match(html, /Leave with security/);
+  assert.match(html, /href="\/tickets\/t1">#4 · Boot loop/);
+  assert.match(html, /In progress · Send replacement/);
   assert.match(html, /Linked note/);
   assert.match(html, /internal status: new → packed/);
   assert.doesNotMatch(html, /Items packed|#packing/);
